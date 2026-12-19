@@ -1,0 +1,85 @@
+# Kafedra faoliyati tizimi
+
+Kafedra professor-o'qituvchilarining shaxsiy ma'lumotlari hamda bajargan **o'quv-uslubiy, ilmiy va
+ma'naviy-ma'rifiy** ishlarini yig'ib boruvchi veb-tizim. Har bir ish tasdiqlovchi hujjat bilan yuklanadi,
+kafedra mudiri uni tasdiqlaydi va tizim o'qituvchining **SHIR rejasi** (lavozim bo'yicha yillik normalar)
+qanchalik bajarilganini avtomatik hisoblaydi.
+
+Texnologiyalar: Python 3.12+, Django 5.2, SQLite (lokal) / PostgreSQL (server), Bootstrap 5 (loyiha ichida, internetsiz ham ishlaydi), openpyxl.
+
+## Rollar
+
+| Rol | Imkoniyatlar |
+|---|---|
+| **Administrator** | Foydalanuvchilarni qo'shish, rol va lavozim berish, parol o'rnatish; o'quv yillari; SHIR rejasini tahrirlash yoki Excel'dan import qilish; hamma ishlarni ko'rish va tasdiqlash; Django boshqaruv paneli |
+| **Kafedra mudiri** | Professor-o'qituvchilar ro'yxati va profillari; yuklangan ishlarni tasdiqlash / rad etish (izoh bilan); kafedra hisoboti va SHIR shaklidagi Excel eksport; o'z ishlarini ham yuklaydi (ularni administrator tasdiqlaydi) |
+| **Professor-o'qituvchi (PO)** | Shaxsiy ma'lumotlarini to'ldirish; ish yuklash (fayl bilan); o'z rejasi bajarilishini kuzatish; rad etilgan ishni tuzatib qayta yuborish; Excel hisobot |
+
+## Faoliyat turlari (SHIR reja 2026-2027)
+
+`data/SHIR_reja_2026-2027.xlsx` faylidagi 25 ta ustun tizimga faoliyat turi sifatida yuklanadi:
+
+* **O'quv-uslubiy (2):** darslik, o'quv qo'llanma
+* **Ilmiy (13):** impakt-faktorli jurnal, OAK jurnallari, xalqaro konferensiya, ixtiro, DGU, xo'jalik shartnoma, ilmiy daraja/unvon, ustoz-shogird, to'garak, Scopus maqola, iqtiboslar, h-indeks, akademik mobillik
+* **Ma'naviy-ma'rifiy (10):** ma'rifat soati, tadbirlar, ijod/sport, TTJ, ijara, jamoat tashkilotlari, OAV, ekstremizmga qarshi maqola, bitiruvchilar bilan ishlash, tarbiyaviy soatlar
+
+Har bir tur uchun "qanday hujjat yuklanadi" ko'rsatmasi bor (masalan, xo'jalik shartnomasi uchun — imzolangan
+shartnoma, dalolatnoma va to'lov hujjati). Reja normalari 5 ta lavozim bo'yicha saqlanadi: Professor, Dotsent,
+Katta o'qituvchi, Assistent, Stajor-o'qituvchi.
+
+**Hisoblash qoidasi:** faqat *tasdiqlangan* ishlarning miqdori qo'shiladi; har bir tur bo'yicha foiz
+`min(100, bajarildi / reja × 100)`; yo'nalish va umumiy foiz — reja belgilangan turlar foizlarining o'rtachasi.
+
+## Lokal ishga tushirish
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_shir         # 25 ta faoliyat turi + 2026-2027 reja normalari
+python manage.py createsuperuser   # birinchi administrator
+python manage.py runserver
+```
+
+Brauzerda: http://127.0.0.1:8000
+
+Sinov ma'lumotlari kerak bo'lsa (faqat lokal uchun):
+
+```bash
+python manage.py seed_demo --password "O'zingiz-tanlagan-parol"
+```
+
+Bu `admin`, `mudir`, `po1`, `po2`, `po3` foydalanuvchilarini va namunaviy ishlarni yaratadi.
+
+Testlar: `python manage.py test`
+
+## Yangi o'quv yili rejasi
+
+1. *Boshqaruv paneli → O'quv yillari* bo'limida yangi yil yarating va "Joriy" belgilang.
+2. *SHIR reja normalari → Excel'dan import* — yangi yil uchun SHIR faylini yuklang
+   (yoki `python manage.py seed_shir --year 2027-2028 --xlsx yangi_reja.xlsx`).
+
+## Serverga joylash (Render)
+
+`render.yaml` tayyor: web-xizmat, PostgreSQL bazasi va yuklangan hujjatlar uchun doimiy disk.
+Render'da *New → Blueprint* orqali repozitoriyani ulang. Muhit o'zgaruvchilari `.env.example` faylida.
+Birinchi administratorni Render Shell'da `python manage.py createsuperuser` bilan yarating.
+
+> Yuklangan hujjatlar `MEDIA_ROOT` papkasida saqlanadi va ochiq havola orqali berilmaydi — faqat egasi,
+> kafedra mudiri va administrator ko'ra oladi.
+
+## Loyiha tuzilishi
+
+```
+config/            sozlamalar, URL'lar
+accounts/          foydalanuvchi modeli (rollar, lavozim, shaxsiy va ilmiy ma'lumotlar)
+activities/        o'quv yili, faoliyat turi, reja normasi, bajarilgan ish
+  catalog.py       25 ta faoliyat turi va hujjat ko'rsatmalari
+  shir_import.py   SHIR Excel faylini o'qish
+  services.py      reja bajarilishini hisoblash
+  exports.py       Excel hisobotlar
+templates/         HTML sahifalar (o'zbek tilida)
+static/            CSS, Bootstrap
+data/              SHIR reja 2026-2027 (Excel)
+```

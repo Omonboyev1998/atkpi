@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load kafedra %}
+{% block title %}{{ teacher.short_name }}{% endblock %}
+{% block content %}
+<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
+  {% include "includes/avatar.html" with person=teacher cls="avatar-lg" %}
+  <div class="me-auto">
+    <div class="page-title mb-0">{{ teacher.full_name }}</div>
+    <div class="text-muted">{{ teacher.get_position_display|default:"Lavozim kiritilmagan" }}{% if teacher.academic_degree %} · {{ teacher.get_academic_degree_display }}{% endif %}{% if teacher.academic_title %} · {{ teacher.get_academic_title_display }}{% endif %}</div>
+    <div class="small text-muted mt-1">{% if teacher.email %}<i class="bi bi-envelope"></i> {{ teacher.email }} {% endif %}{% if teacher.phone %}<i class="bi bi-telephone ms-2"></i> {{ teacher.phone }}{% endif %}</div>
+  </div>
+  <div class="text-center px-3">
+    <div class="display-6 fw-bold text-{{ progress.overall|pct_color }}">{% if progress.overall is not None %}{{ progress.overall }}%{% else %}—{% endif %}</div>
+    <div class="small text-muted">{{ year.name }} rejasi</div>
+  </div>
+  <div class="d-flex flex-column gap-2 no-print">
+    {% if is_self %}<a class="btn btn-sm btn-outline-primary" href="{% url 'profile_edit' %}"><i class="bi bi-pencil"></i> Profilni tahrirlash</a>{% endif %}
+    {% if request.user.is_admin_role %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'user_edit' teacher.pk %}"><i class="bi bi-person-gear"></i> Lavozim / rol</a>{% endif %}
+    <a class="btn btn-sm btn-outline-success" href="{% url 'teacher_export' teacher.pk %}"><i class="bi bi-file-earmark-excel"></i> Excel hisobot</a>
+  </div>
+</div></div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-plan" type="button">Reja bajarilishi</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-acts" type="button">Ishlar <span class="badge text-bg-light">{{ counts.total }}</span></button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-info" type="button">Shaxsiy ma'lumotlar</button></li>
+</ul>
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="t-plan">
+    <div class="row g-3 mb-3">
+      {% for g in progress.groups %}
+      <div class="col-md-4"><div class="card stat"><div class="label">{{ g.label }}</div>
+        <div class="value">{% if g.percent is not None %}{{ g.percent }}%{% else %}—{% endif %}</div>
+        <div class="progress mt-2"><div class="progress-bar bg-{{ g.percent|pct_color }}" style="width:{{ g.percent|default:0 }}%"></div></div></div></div>
+      {% endfor %}
+    </div>
+    <div class="card">{% include "includes/progress_table.html" with can_add=is_self %}</div>
+  </div>
+  <div class="tab-pane fade" id="t-acts">
+    <div class="d-flex gap-3 small mb-2">
+      <span class="text-success">Tasdiqlangan: {{ counts.approved }}</span>
+      <span class="text-warning">Kutilmoqda: {{ counts.pending }}</span>
+      <span class="text-danger">Rad etilgan: {{ counts.rejected }}</span>
+    </div>
+    <div class="card">{% include "includes/activity_rows.html" with items=activities %}</div>
+  </div>
+  <div class="tab-pane fade" id="t-info">
+    <div class="row g-3">
+      <div class="col-lg-6"><div class="card h-100"><div class="card-header">Ish joyi va ma'lumoti</div><div class="card-body">
+        <dl class="dl-grid">
+          <dt>Lavozimi</dt><dd>{{ teacher.get_position_display|default:"—" }}</dd>
+          <dt>Ishlash shakli</dt><dd>{{ teacher.get_employment_type_display }} ({{ teacher.rate|num }} stavka)</dd>
+          <dt>Kafedraga kirgan sana</dt><dd>{{ teacher.hire_date|date:"d.m.Y"|default:"—" }}</dd>
+          <dt>Pedagogik staji</dt><dd>{% if teacher.pedagogical_experience is not None %}{{ teacher.pedagogical_experience }} yil{% else %}—{% endif %}</dd>
+          <dt>Ilmiy darajasi</dt><dd>{{ teacher.get_academic_degree_display|default:"—" }}</dd>
+          <dt>Ilmiy unvoni</dt><dd>{{ teacher.get_academic_title_display|default:"—" }}</dd>
+          <dt>Ixtisosligi</dt><dd>{{ teacher.science_field|default:"—" }}</dd>
+          <dt>Tamomlagan OTM</dt><dd>{{ teacher.education_institution|default:"—" }}{% if teacher.graduation_year %} ({{ teacher.graduation_year }}){% endif %}</dd>
+          <dt>Mutaxassisligi</dt><dd>{{ teacher.specialty|default:"—" }}</dd>
+        </dl>
+      </div></div></div>
+      <div class="col-lg-6"><div class="card h-100"><div class="card-header">Shaxsiy va ilmiy profil</div><div class="card-body">
+        <dl class="dl-grid">
+          <dt>Tug'ilgan sana</dt><dd>{{ teacher.birth_date|date:"d.m.Y"|default:"—" }}</dd>
+          <dt>Jinsi</dt><dd>{{ teacher.get_gender_display|default:"—" }}</dd>
+          <dt>Telefon</dt><dd>{{ teacher.phone|default:"—" }}</dd>
+          <dt>E-pochta</dt><dd>{{ teacher.email|default:"—" }}</dd>
+          <dt>ORCID</dt><dd>{% if teacher.orcid %}<a href="https://orcid.org/{{ teacher.orcid }}" target="_blank" rel="noopener">{{ teacher.orcid }}</a>{% else %}—{% endif %}</dd>
+          <dt>Scopus ID</dt><dd>{% if teacher.scopus_id %}<a href="https://www.scopus.com/authid/detail.uri?authorId={{ teacher.scopus_id }}" target="_blank" rel="noopener">{{ teacher.scopus_id }}</a>{% else %}—{% endif %}</dd>
+          <dt>Google Scholar</dt><dd>{% if teacher.google_scholar %}<a href="{{ teacher.google_scholar }}" target="_blank" rel="noopener">profil</a>{% else %}—{% endif %}</dd>
+          <dt>h-indeks / iqtiboslar</dt><dd>{{ teacher.h_index }} / {{ teacher.scopus_citations }}</dd>
+          {% if teacher.bio %}<dt>Qo'shimcha</dt><dd>{{ teacher.bio|linebreaksbr }}</dd>{% endif %}
+        </dl>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

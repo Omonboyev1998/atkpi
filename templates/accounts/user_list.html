@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Foydalanuvchilar{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <div class="page-title me-auto">Foydalanuvchilar</div>
+  <a class="btn btn-primary" href="{% url 'user_create' %}"><i class="bi bi-person-plus"></i> Yangi foydalanuvchi</a>
+</div>
+<form class="card card-body mb-3 py-2" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6"><label class="form-label small mb-1">Qidirish</label><input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Familiya, ism yoki login"></div>
+    <div class="col-md-4"><label class="form-label small mb-1">Rol</label>
+      <select name="role" class="form-select form-select-sm"><option value="">Hammasi</option>{% for k,v in roles %}<option value="{{ k }}" {% if k == role %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-secondary w-100">Filtr</button></div>
+  </div>
+</form>
+<div class="card"><div class="table-responsive">
+<table class="table table-hover mb-0">
+  <thead><tr><th>F.I.Sh.</th><th>Login</th><th>Rol</th><th>Lavozim</th><th>Holati</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr class="{% if not u.is_active %}text-muted{% endif %}">
+      <td>{{ u.full_name }}</td><td><code>{{ u.username }}</code></td>
+      <td><span class="badge text-bg-{% if u.role == 'admin' %}dark{% elif u.role == 'mudir' %}primary{% else %}light{% endif %}">{{ u.get_role_display }}</span></td>
+      <td class="small">{{ u.get_position_display|default:"—" }}</td>
+      <td>{% if u.is_active %}<span class="text-success small">faol</span>{% else %}<span class="small">o'chirilgan</span>{% endif %}</td>
+      <td class="text-end text-nowrap">
+        <a class="btn btn-sm btn-light" href="{% url 'user_edit' u.pk %}" title="Tahrirlash"><i class="bi bi-pencil"></i></a>
+        <a class="btn btn-sm btn-light" href="{% url 'user_set_password' u.pk %}" title="Parol o'rnatish"><i class="bi bi-key"></i></a>
+        {% if u.is_teacher %}<a class="btn btn-sm btn-light" href="{% url 'teacher_detail' u.pk %}" title="Profil"><i class="bi bi-person-vcard"></i></a>{% endif %}
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Topilmadi.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

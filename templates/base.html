@@ -1,0 +1,82 @@
+{% load static %}<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ SITE_TITLE }}{% endblock %} · {{ KAFEDRA_NAME }}</title>
+  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% block body %}
+{% with u=request.user url=request.resolver_match.url_name %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="title"><i class="bi bi-mortarboard-fill me-1"></i>{{ SITE_TITLE }}</div>
+      <div class="sub">{{ KAFEDRA_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</div>
+    </div>
+    <nav class="py-2">
+      <a class="nav-link {% if url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i>Bosh sahifa</a>
+      {% if u.is_teacher %}
+        <div class="nav-section">Mening faoliyatim</div>
+        <a class="nav-link {% if url == 'activity_create' %}active{% endif %}" href="{% url 'activity_create' %}"><i class="bi bi-cloud-arrow-up"></i>Ish yuklash</a>
+        <a class="nav-link {% if url == 'activity_list' or url == 'activity_edit' %}active{% endif %}" href="{% url 'activity_list' %}"><i class="bi bi-folder2-open"></i>Mening ishlarim</a>
+        <a class="nav-link {% if url == 'teacher_detail' and request.resolver_match.kwargs.pk == u.pk %}active{% endif %}" href="{% url 'teacher_detail' u.pk %}"><i class="bi bi-person-vcard"></i>Profilim va rejam</a>
+      {% endif %}
+      {% if u.can_review %}
+        <div class="nav-section">Kafedra</div>
+        <a class="nav-link {% if url == 'review_queue' %}active{% endif %}" href="{% url 'review_queue' %}"><i class="bi bi-check2-square"></i>Tasdiqlash
+          {% if pending_review_count %}<span class="badge text-bg-warning ms-auto">{{ pending_review_count }}</span>{% endif %}</a>
+        <a class="nav-link {% if url == 'teacher_list' %}active{% endif %}" href="{% url 'teacher_list' %}"><i class="bi bi-people"></i>Professor-o'qituvchilar</a>
+        <a class="nav-link {% if url == 'report' %}active{% endif %}" href="{% url 'report' %}"><i class="bi bi-table"></i>Hisobot</a>
+      {% endif %}
+      <a class="nav-link {% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}active{% endif %}" href="{% url 'plan' %}"><i class="bi bi-clipboard-data"></i>SHIR reja normalari</a>
+      {% if u.is_admin_role %}
+        <div class="nav-section">Administrator</div>
+        <a class="nav-link {% if url == 'user_list' or url == 'user_create' or url == 'user_edit' %}active{% endif %}" href="{% url 'user_list' %}"><i class="bi bi-person-gear"></i>Foydalanuvchilar</a>
+        <a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i>Boshqaruv paneli</a>
+      {% endif %}
+    </nav>
+    <div class="user-box">
+      <div class="fw-semibold text-white">{{ u.short_name }}</div>
+      <div class="opacity-75 small">{{ u.get_role_display }}{% if u.position %} · {{ u.get_position_display }}{% endif %}</div>
+      <div class="d-flex gap-2 mt-2">
+        <a class="btn btn-sm btn-outline-light" href="{% url 'profile_edit' %}" title="Profil"><i class="bi bi-pencil"></i></a>
+        <a class="btn btn-sm btn-outline-light" href="{% url 'password_change' %}" title="Parolni o'zgartirish"><i class="bi bi-key"></i></a>
+        <form method="post" action="{% url 'logout' %}" class="ms-auto">{% csrf_token %}
+          <button class="btn btn-sm btn-light" type="submit"><i class="bi bi-box-arrow-right"></i> Chiqish</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <button class="btn btn-sm btn-outline-secondary d-lg-none" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="bi bi-list"></i></button>
+      <div class="text-muted small d-none d-md-block">{% block crumbs %}{% endblock %}</div>
+      {% if years %}
+      <form method="get" class="ms-auto d-flex align-items-center gap-2">
+        <label class="small text-muted text-nowrap" for="yearSel">O'quv yili</label>
+        <select id="yearSel" name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+          {% for y in years %}<option value="{{ y.pk }}" {% if selected_year and y.pk == selected_year.pk %}selected{% endif %}>{{ y.name }}{% if y.is_current %} (joriy){% endif %}</option>{% endfor %}
+        </select>
+      </form>
+      {% endif %}
+    </div>
+    <div class="content">
+      {% for m in messages %}
+        <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show">{{ m }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load kafedra %}
+{% block title %}Tasdiqlash{% endblock %}
+{% block content %}
+<div class="page-title mb-3">Tasdiq kutayotgan ishlar <span class="badge text-bg-warning">{{ items|length }}</span></div>
+<form class="card card-body mb-3 py-2" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5"><label class="form-label small mb-1">O'qituvchi</label>
+      <select name="teacher" class="form-select form-select-sm"><option value="">Hammasi</option>{% for t in teachers %}<option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == teacher %}selected{% endif %}>{{ t.full_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label small mb-1">Yo'nalish</label>
+      <select name="group" class="form-select form-select-sm"><option value="">Hammasi</option>{% for k,v in groups %}<option value="{{ k }}" {% if k == group %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><button class="btn btn-sm btn-secondary w-100">Filtr</button></div>
+  </div>
+</form>
+<div class="card mb-4">
+  {% include "includes/activity_rows.html" with items=items show_user=True empty="Tasdiq kutayotgan ish yo'q." %}
+</div>
+{% if recent %}
+<h6 class="text-muted">Siz oxirgi ko'rib chiqqanlar</h6>
+<div class="card">{% include "includes/activity_rows.html" with items=recent show_user=True %}</div>
+{% endif %}
+{% endblock %}

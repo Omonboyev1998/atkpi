@@ -1,0 +1,22 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
+    path("ishlar/", views.activity_list, name="activity_list"),
+    path("ishlar/yangi/", views.activity_create, name="activity_create"),
+    path("ishlar/<int:pk>/", views.activity_detail, name="activity_detail"),
+    path("ishlar/<int:pk>/tahrirlash/", views.activity_edit, name="activity_edit"),
+    path("ishlar/<int:pk>/ochirish/", views.activity_delete, name="activity_delete"),
+    path("ishlar/<int:pk>/fayl/", views.activity_file, name="activity_file"),
+    path("tasdiqlash/", views.review_queue, name="review_queue"),
+    path("oqituvchilar/", views.teacher_list, name="teacher_list"),
+    path("oqituvchilar/<int:pk>/", views.teacher_detail, name="teacher_detail"),
+    path("oqituvchilar/<int:pk>/excel/", views.teacher_export, name="teacher_export"),
+    path("hisobot/", views.report, name="report"),
+    path("hisobot/excel/", views.report_export, name="report_export"),
+    path("reja/", views.plan, name="plan"),
+    path("reja/tahrirlash/", views.plan_edit, name="plan_edit"),
+    path("reja/import/", views.plan_import, name="plan_import"),
+]

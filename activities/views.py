@@ -1,0 +1,353 @@
+import mimetypes
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from accounts.decorators import role_required, teacher_required
+from accounts.models import Position, Role, User
+
+from . import exports
+from .context_processors import get_selected_year
+from .forms import ActivityForm, PlanImportForm, ReviewForm
+from .models import Activity, Category, Group, PlanNorm, Status
+from .services import kafedra_progress, teachers_queryset, user_progress
+from .shir_import import import_shir, parse_norm
+
+INLINE_TYPES = {"pdf", "jpg", "jpeg", "png"}
+
+
+# ---------------------------------------------------------------- bosh sahifa
+@login_required
+def dashboard(request):
+    user = request.user
+    year = get_selected_year(request)
+    ctx = {"year": year}
+    if user.is_teacher:
+        ctx["progress"] = user_progress(user, year)
+        ctx["recent"] = Activity.objects.filter(user=user).select_related("category", "year")[:6]
+    if user.can_review:
+        _, results = kafedra_progress(year)
+        results.sort(key=lambda r: (r["overall"] is None, -(r["overall"] or 0)))
+        ctx["kafedra"] = results
+        ctx["kafedra_overall"] = (
+            round(sum(r["overall"] for r in results if r["overall"] is not None)
+                  / max(1, len([r for r in results if r["overall"] is not None])))
+            if results else None
+        )
+        pending = Activity.objects.filter(status=Status.PENDING).select_related("user", "category")
+        if not user.is_admin_role:
+            pending = pending.exclude(user=user)
+        ctx["pending"] = pending[:8]
+    if user.is_admin_role:
+        ctx["stats"] = {
+            "users": User.objects.filter(is_active=True).count(),
+            "teachers": teachers_queryset().count(),
+            "activities": Activity.objects.filter(year=year).count() if year else 0,
+            "approved": Activity.objects.filter(year=year, status=Status.APPROVED).count() if year else 0,
+            "norms": PlanNorm.objects.filter(year=year).count() if year else 0,
+        }
+    return render(request, "activities/dashboard.html", ctx)
+
+
+# ---------------------------------------------------------------- o'z ishlari
+@teacher_required
+def activity_list(request):
+    year = get_selected_year(request)
+    qs = Activity.objects.filter(user=request.user).select_related("category", "year")
+    if year and request.GET.get("all") != "1":
+        qs = qs.filter(year=year)
+    status = request.GET.get("status", "")
+    group = request.GET.get("group", "")
+    cat = request.GET.get("category", "")
+    if status:
+        qs = qs.filter(status=status)
+    if group:
+        qs = qs.filter(category__group=group)
+    if cat.isdigit():
+        qs = qs.filter(category_id=int(cat))
+    page = Paginator(qs, 20).get_page(request.GET.get("page"))
+    return render(request, "activities/activity_list.html", {
+        "page": page, "status": status, "group": group, "cat": cat,
+        "statuses": Status.choices, "groups": Group.choices,
+        "categories": Category.objects.filter(is_active=True),
+    })
+
+
+@teacher_required
+def activity_create(request):
+    year = get_selected_year(request)
+    if not year:
+        messages.error(request, "O'quv yili hali kiritilmagan. Administratorga murojaat qiling.")
+        return redirect("dashboard")
+    initial = {"date": timezone.localdate(), "quantity": 1}
+    if request.GET.get("category", "").isdigit():
+        initial["category"] = int(request.GET["category"])
+    form = ActivityForm(request.POST or None, request.FILES or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        obj = form.save(commit=False)
+        obj.user = request.user
+        obj.year = year
+        if obj.file and hasattr(request.FILES.get("file"), "name"):
+            obj.original_filename = request.FILES["file"].name[:255]
+        obj.save()
+        messages.success(request, "Ish yuklandi va kafedra mudiri tasdig'iga yuborildi.")
+        return redirect("activity_detail", pk=obj.pk)
+    return render(request, "activities/activity_form.html", {
+        "form": form, "year": year, "hints": _category_hints(), "title": "Yangi ish yuklash",
+    })
+
+
+@teacher_required
+def activity_edit(request, pk):
+    obj = get_object_or_404(Activity, pk=pk)
+    if not obj.can_edit(request.user):
+        raise PermissionDenied
+    form = ActivityForm(request.POST or None, request.FILES or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        obj = form.save(commit=False)
+        if "file" in request.FILES:
+            obj.original_filename = request.FILES["file"].name[:255]
+        # Qayta tahrirlangan ish yana tasdiqlashga yuboriladi.
+        obj.status = Status.PENDING
+        obj.reviewed_by = None
+        obj.reviewed_at = None
+        obj.save()
+        messages.success(request, "O'zgarishlar saqlandi va qayta tasdiqlashga yuborildi.")
+        return redirect("activity_detail", pk=obj.pk)
+    return render(request, "activities/activity_form.html", {
+        "form": form, "year": obj.year, "hints": _category_hints(), "title": "Ishni tahrirlash", "obj": obj,
+    })
+
+
+@teacher_required
+def activity_delete(request, pk):
+    obj = get_object_or_404(Activity, pk=pk)
+    if not obj.can_edit(request.user):
+        raise PermissionDenied
+    if request.method == "POST":
+        if obj.file:
+            obj.file.delete(save=False)
+        obj.delete()
+        messages.success(request, "Ish o'chirildi.")
+        return redirect("activity_list")
+    return render(request, "activities/activity_confirm_delete.html", {"obj": obj})
+
+
+@login_required
+def activity_detail(request, pk):
+    obj = get_object_or_404(Activity.objects.select_related("user", "category", "year", "reviewed_by"), pk=pk)
+    if not obj.can_view(request.user):
+        raise PermissionDenied
+    form = None
+    if obj.can_review(request.user):
+        form = ReviewForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            approve = form.cleaned_data["decision"] == "approve"
+            obj.status = Status.APPROVED if approve else Status.REJECTED
+            obj.review_comment = form.cleaned_data["comment"]
+            obj.reviewed_by = request.user
+            obj.reviewed_at = timezone.now()
+            obj.save(update_fields=["status", "review_comment", "reviewed_by", "reviewed_at", "updated_at"])
+            messages.success(request, "Ish tasdiqlandi." if approve else "Ish rad etildi.")
+            nxt = _next_pending(request.user, exclude=obj.pk)
+            return redirect("activity_detail", pk=nxt.pk) if nxt and request.POST.get("next") else redirect("review_queue")
+    return render(request, "activities/activity_detail.html", {"obj": obj, "form": form,
+                                                               "inline": obj.file_ext in INLINE_TYPES})
+
+
+@login_required
+def activity_file(request, pk):
+    obj = get_object_or_404(Activity, pk=pk)
+    if not obj.can_view(request.user):
+        raise PermissionDenied
+    if not obj.file:
+        raise Http404
+    try:
+        fh = obj.file.open("rb")
+    except FileNotFoundError:
+        raise Http404("Fayl topilmadi")
+    name = obj.original_filename or obj.file.name.rsplit("/", 1)[-1]
+    ctype = mimetypes.guess_type(obj.file.name)[0] or "application/octet-stream"
+    as_attachment = obj.file_ext not in INLINE_TYPES or request.GET.get("download") == "1"
+    return FileResponse(fh, as_attachment=as_attachment, filename=name, content_type=ctype)
+
+
+def _category_hints():
+    return {c.pk: {"hint": c.hint, "unit": c.unit, "required": c.file_required}
+            for c in Category.objects.filter(is_active=True)}
+
+
+def _pending_for(user):
+    qs = Activity.objects.filter(status=Status.PENDING).select_related("user", "category", "year")
+    if not user.is_admin_role:
+        qs = qs.exclude(user=user)
+    return qs.order_by("created_at")
+
+
+def _next_pending(user, exclude=None):
+    qs = _pending_for(user)
+    if exclude:
+        qs = qs.exclude(pk=exclude)
+    return qs.first()
+
+
+# ---------------------------------------------------------------- mudir
+@role_required(Role.MUDIR)
+def review_queue(request):
+    qs = _pending_for(request.user)
+    teacher = request.GET.get("teacher", "")
+    group = request.GET.get("group", "")
+    if teacher.isdigit():
+        qs = qs.filter(user_id=int(teacher))
+    if group:
+        qs = qs.filter(category__group=group)
+    recent = (Activity.objects.exclude(status=Status.PENDING).filter(reviewed_by=request.user)
+              .select_related("user", "category").order_by("-reviewed_at")[:10])
+    return render(request, "activities/review_queue.html", {
+        "items": qs, "recent": recent, "teacher": teacher, "group": group,
+        "teachers": teachers_queryset(), "groups": Group.choices,
+    })
+
+
+@role_required(Role.MUDIR)
+def teacher_list(request):
+    year = get_selected_year(request)
+    users = teachers_queryset()
+    q = request.GET.get("q", "").strip()
+    pos = request.GET.get("position", "")
+    if q:
+        users = users.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q))
+    if pos:
+        users = users.filter(position=pos)
+    _, results = kafedra_progress(year, users)
+    return render(request, "activities/teacher_list.html", {
+        "results": results, "q": q, "position": pos, "positions": Position.choices, "year": year,
+    })
+
+
+@login_required
+def teacher_detail(request, pk):
+    teacher = get_object_or_404(User, pk=pk)
+    if not (request.user.pk == teacher.pk or request.user.can_review):
+        raise PermissionDenied
+    year = get_selected_year(request)
+    acts = Activity.objects.filter(user=teacher).select_related("category", "year")
+    if year:
+        acts = acts.filter(year=year)
+    counts = acts.aggregate(
+        total=Count("id"),
+        approved=Count("id", filter=Q(status=Status.APPROVED)),
+        pending=Count("id", filter=Q(status=Status.PENDING)),
+        rejected=Count("id", filter=Q(status=Status.REJECTED)),
+    )
+    return render(request, "activities/teacher_detail.html", {
+        "teacher": teacher, "year": year, "progress": user_progress(teacher, year),
+        "activities": acts[:50], "counts": counts, "is_self": request.user.pk == teacher.pk,
+    })
+
+
+@role_required(Role.MUDIR)
+def report(request):
+    year = get_selected_year(request)
+    cats, results = kafedra_progress(year)
+    group = request.GET.get("group", "")
+    shown = [c for c in cats if not group or c.group == group]
+    shown_ids = {c.id for c in shown}
+    for r in results:
+        r["shown"] = [row for row in r["rows"] if row.category.id in shown_ids]
+    return render(request, "activities/report.html", {
+        "year": year, "cats": shown, "results": results, "group": group, "groups": Group.choices,
+    })
+
+
+@role_required(Role.MUDIR)
+def report_export(request):
+    year = get_selected_year(request)
+    cats, results = kafedra_progress(year)
+    return exports.kafedra_xlsx(year, cats, results)
+
+
+@login_required
+def teacher_export(request, pk):
+    teacher = get_object_or_404(User, pk=pk)
+    if not (request.user.pk == teacher.pk or request.user.can_review):
+        raise PermissionDenied
+    year = get_selected_year(request)
+    acts = Activity.objects.filter(user=teacher, year=year).select_related("category") if year else []
+    return exports.teacher_xlsx(teacher, year, user_progress(teacher, year), acts)
+
+
+# ---------------------------------------------------------------- reja
+@login_required
+def plan(request):
+    year = get_selected_year(request)
+    cats = list(Category.objects.filter(is_active=True))
+    norms = {}
+    if year:
+        for n in PlanNorm.objects.filter(year=year):
+            norms[(n.category_id, n.position)] = n
+    rows = []
+    for code, label in Group.choices:
+        items = [c for c in cats if c.group == code]
+        if items:
+            rows.append((label, [(c, [norms.get((c.id, p)) for p, _ in Position.choices]) for c in items]))
+    return render(request, "activities/plan.html", {
+        "year": year, "rows": rows, "positions": Position.choices,
+    })
+
+
+@role_required()
+def plan_edit(request):
+    year = get_selected_year(request)
+    if not year:
+        messages.error(request, "Avval o'quv yilini yarating (Boshqaruv paneli → O'quv yillari).")
+        return redirect("plan")
+    cats = list(Category.objects.filter(is_active=True))
+    existing = {(n.category_id, n.position): n for n in PlanNorm.objects.filter(year=year)}
+    if request.method == "POST":
+        changed = 0
+        for c in cats:
+            for p, _ in Position.choices:
+                raw = request.POST.get(f"n_{c.id}_{p}", "").strip()
+                cur = existing.get((c.id, p))
+                if not raw:
+                    if cur:
+                        cur.delete()
+                        changed += 1
+                    continue
+                value, text = parse_norm(raw)
+                if cur and cur.text == text and cur.value == value:
+                    continue
+                PlanNorm.objects.update_or_create(year=year, category=c, position=p,
+                                                  defaults={"value": value, "text": text})
+                changed += 1
+        year.notes = request.POST.get("notes", year.notes)
+        year.save(update_fields=["notes"])
+        messages.success(request, f"Reja saqlandi ({changed} ta katak o'zgardi).")
+        return redirect("plan")
+    grid = [(c, [(p, existing.get((c.id, p))) for p, _ in Position.choices]) for c in cats]
+    return render(request, "activities/plan_edit.html", {"year": year, "grid": grid, "positions": Position.choices})
+
+
+@role_required()
+def plan_import(request):
+    form = PlanImportForm(request.POST or None, request.FILES or None,
+                          initial={"year": get_selected_year(request)})
+    if request.method == "POST" and form.is_valid():
+        try:
+            stats = import_shir(form.cleaned_data["file"], form.cleaned_data["year"])
+        except ValueError as e:
+            form.add_error("file", str(e))
+        except Exception:
+            form.add_error("file", "Faylni o'qib bo'lmadi. U SHIR namunasidagi .xlsx fayl ekanini tekshiring.")
+        else:
+            messages.success(request, f"Reja import qilindi: {stats['positions']} ta lavozim, "
+                                      f"{stats['norms']} ta norma.")
+            return redirect("plan")
+    return render(request, "activities/plan_import.html", {"form": form})

@@ -1,0 +1,1 @@
+{% if person.photo %}<img src="{% url 'user_photo' person.pk %}" class="avatar {{ cls }}" alt="">{% else %}<span class="avatar {{ cls }}">{{ person.last_name|first|default:person.username|first|upper }}</span>{% endif %}

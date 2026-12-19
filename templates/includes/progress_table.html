@@ -1,0 +1,23 @@
+{% load kafedra %}
+<div class="table-responsive">
+<table class="table table-sm mb-0">
+  <thead><tr><th>Faoliyat turi</th><th class="text-center">Reja</th><th class="text-center">Bajarildi</th><th style="width:30%">Bajarilish</th>{% if can_add %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for g in progress.groups %}
+    <tr class="group-row"><td colspan="{% if can_add %}5{% else %}4{% endif %}">{{ g.label }}{% if g.percent is not None %}<span class="float-end">{{ g.percent }}%</span>{% endif %}</td></tr>
+    {% for r in g.rows %}
+    <tr>
+      <td><span title="{{ r.category.name }}">{{ r.category.short_name }}</span>
+        {% if r.pending %}<span class="badge text-bg-warning ms-1" title="Tasdiq kutilmoqda">{{ r.pending }} kutilmoqda</span>{% endif %}</td>
+      <td class="text-center text-nowrap">{% if r.norm %}{{ r.norm.display|truncatechars:24 }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td class="text-center">{% if r.done %}{{ r.done|num }} <span class="text-muted small">{{ r.category.unit }}</span>{% else %}<span class="text-muted">0</span>{% endif %}</td>
+      <td>{% if r.percent is not None %}
+        <div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1"><div class="progress-bar bg-{{ r.percent|pct_color }}" style="width:{{ r.percent }}%"></div></div><span class="small text-nowrap" style="width:38px">{{ r.percent }}%</span></div>
+        {% else %}<span class="text-muted small">reja yo'q</span>{% endif %}</td>
+      {% if can_add %}<td class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="{% url 'activity_create' %}?category={{ r.category.pk }}" title="Shu turga ish yuklash"><i class="bi bi-plus"></i></a></td>{% endif %}
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>

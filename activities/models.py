@@ -1,0 +1,145 @@
+import uuid
+from pathlib import Path
+
+from django.conf import settings
+from django.db import models
+
+from accounts.models import Position
+
+
+class AcademicYear(models.Model):
+    name = models.CharField("O'quv yili", max_length=9, unique=True, help_text="Masalan: 2026-2027")
+    start_date = models.DateField("Boshlanishi")
+    end_date = models.DateField("Tugashi")
+    is_current = models.BooleanField("Joriy o'quv yili", default=False)
+    notes = models.TextField("Reja izohlari", blank=True, help_text="SHIR rejasidagi * va ** izohlari")
+
+    class Meta:
+        ordering = ["-start_date"]
+        verbose_name = "O'quv yili"
+        verbose_name_plural = "O'quv yillari"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.is_current:
+            AcademicYear.objects.exclude(pk=self.pk).update(is_current=False)
+
+    @classmethod
+    def current(cls):
+        return cls.objects.filter(is_current=True).first() or cls.objects.first()
+
+
+class Group(models.TextChoices):
+    OQUV = "oquv", "O'quv-uslubiy ishlar"
+    ILMIY = "ilmiy", "Ilmiy ishlar"
+    MANAVIY = "manaviy", "Ma'naviy-ma'rifiy ishlar"
+
+
+class Category(models.Model):
+    """Faoliyat turi — SHIR rejasidagi ustunlardan biri."""
+
+    code = models.CharField("Kod", max_length=10, unique=True)
+    group = models.CharField("Yo'nalish", max_length=10, choices=Group.choices)
+    name = models.CharField("To'liq nomi", max_length=500)
+    short_name = models.CharField("Qisqa nomi", max_length=150)
+    unit = models.CharField("O'lchov birligi", max_length=30, default="dona")
+    order = models.PositiveSmallIntegerField("Tartib", default=0)
+    hint = models.TextField("Qanday hujjat yuklanadi", blank=True)
+    file_required = models.BooleanField("Hujjat yuklash majburiy", default=True)
+    is_active = models.BooleanField("Faol", default=True)
+
+    class Meta:
+        ordering = ["order", "code"]
+        verbose_name = "Faoliyat turi"
+        verbose_name_plural = "Faoliyat turlari"
+
+    def __str__(self):
+        return self.short_name
+
+
+class PlanNorm(models.Model):
+    """Lavozim bo'yicha yillik reja (SHIR rejasidagi katak)."""
+
+    year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name="norms", verbose_name="O'quv yili")
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="norms", verbose_name="Faoliyat turi")
+    position = models.CharField("Lavozim", max_length=20, choices=Position.choices)
+    value = models.DecimalField("Reja (son)", max_digits=8, decimal_places=2, null=True, blank=True)
+    text = models.CharField("Reja (asl matn)", max_length=255, blank=True)
+
+    class Meta:
+        unique_together = ("year", "category", "position")
+        verbose_name = "Reja normasi"
+        verbose_name_plural = "Reja normalari"
+
+    def __str__(self):
+        return f"{self.year} · {self.get_position_display()} · {self.category}: {self.display}"
+
+    @property
+    def display(self):
+        return self.text or (f"{self.value.normalize():f}" if self.value is not None else "")
+
+
+class Status(models.TextChoices):
+    PENDING = "pending", "Ko'rib chiqilmoqda"
+    APPROVED = "approved", "Tasdiqlangan"
+    REJECTED = "rejected", "Rad etilgan"
+
+
+def activity_file_path(instance, filename):
+    ext = Path(filename).suffix.lower()
+    return f"activities/{instance.user_id}/{uuid.uuid4().hex}{ext}"
+
+
+class Activity(models.Model):
+    """O'qituvchi bajargan ish (maqola, tadbir, sertifikat ...) va tasdiqlovchi hujjat."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="activities",
+                             verbose_name="O'qituvchi")
+    year = models.ForeignKey(AcademicYear, on_delete=models.PROTECT, related_name="activities", verbose_name="O'quv yili")
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="activities",
+                                 verbose_name="Faoliyat turi")
+    title = models.CharField("Nomi / mavzusi", max_length=500)
+    date = models.DateField("Sana")
+    quantity = models.DecimalField("Miqdori", max_digits=8, decimal_places=2, default=1,
+                                   help_text="Rejaga qo'shiladigan miqdor (odatda 1)")
+    source = models.CharField("Nashr / tadbir joyi", max_length=300, blank=True,
+                              help_text="Jurnal, konferensiya, tashkilot yoki tadbir o'tgan joy")
+    co_authors = models.CharField("Hammualliflar / ishtirokchilar", max_length=500, blank=True)
+    link = models.URLField("Havola (DOI, URL)", blank=True)
+    description = models.TextField("Qisqa tavsif", blank=True)
+    file = models.FileField("Tasdiqlovchi hujjat", upload_to=activity_file_path, blank=True)
+    original_filename = models.CharField(max_length=255, blank=True, editable=False)
+
+    status = models.CharField("Holati", max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="reviewed_activities", verbose_name="Ko'rib chiqqan")
+    reviewed_at = models.DateTimeField("Ko'rib chiqilgan vaqt", null=True, blank=True)
+    review_comment = models.TextField("Izoh", blank=True)
+
+    created_at = models.DateTimeField("Yuklangan vaqt", auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+        verbose_name = "Bajarilgan ish"
+        verbose_name_plural = "Bajarilgan ishlar"
+
+    def __str__(self):
+        return self.title
+
+    def can_edit(self, user):
+        return user.pk == self.user_id and self.status != Status.APPROVED
+
+    def can_view(self, user):
+        return user.pk == self.user_id or user.can_review
+
+    def can_review(self, user):
+        # Mudir o'z ishini o'zi tasdiqlay olmaydi — buni administrator qiladi.
+        return user.can_review and (user.pk != self.user_id or user.is_admin_role)
+
+    @property
+    def file_ext(self):
+        return Path(self.file.name).suffix.lower().lstrip(".") if self.file else ""

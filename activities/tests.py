@@ -1,0 +1,172 @@
+import shutil
+import tempfile
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from accounts.models import Position, Role, User
+
+from .models import AcademicYear, Activity, Category, PlanNorm, Status
+from .services import user_progress
+from .shir_import import parse_norm
+
+MEDIA = tempfile.mkdtemp()
+
+
+class ParseNormTests(TestCase):
+    def test_values(self):
+        self.assertEqual(parse_norm(2), (Decimal("2"), "2"))
+        self.assertEqual(parse_norm("1*")[0], Decimal("1"))
+        self.assertEqual(parse_norm("5 MHT"), (Decimal("5"), "5 MHT"))
+        self.assertEqual(parse_norm("+1")[0], Decimal("1"))
+        self.assertEqual(parse_norm("Biriktirilgan talabalar soniga nisbatan kamida \n1 dona")[0], Decimal("1"))
+        self.assertEqual(parse_norm(None), (None, ""))
+        self.assertEqual(parse_norm("   "), (None, ""))
+
+
+class SeedTests(TestCase):
+    def test_seed_from_bundled_excel(self):
+        call_command("seed_shir", verbosity=0)
+        year = AcademicYear.objects.get(name="2026-2027")
+        self.assertTrue(year.is_current)
+        self.assertEqual(Category.objects.count(), 25)
+        # Professor: OAK jurnallari — 2 ta, xo'jalik shartnoma — "5 MHT"
+        n = PlanNorm.objects.get(year=year, position=Position.PROFESSOR, category__code="IL02")
+        self.assertEqual(n.value, 2)
+        n = PlanNorm.objects.get(year=year, position=Position.PROFESSOR, category__code="IL06")
+        self.assertEqual(n.text, "5 MHT")
+        # Stajor-o'qituvchida darslik rejasi yo'q
+        self.assertFalse(PlanNorm.objects.filter(year=year, position=Position.STAJOR, category__code="OQ01").exists())
+        self.assertIn("1**", year.notes)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class FlowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.admin = User.objects.create_user("adm", password="x", role=Role.ADMIN)
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT,
+                                             last_name="Karimov", first_name="A")
+        cls.po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT,
+                                          last_name="Aliyeva", first_name="D")
+        cls.po2 = User.objects.create_user("po2", password="x", role=Role.PO, position=Position.KATTA)
+        cls.cat = Category.objects.get(code="IL02")  # OAK maqola: assistentga reja 1
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def _upload(self, user, **extra):
+        self.client.force_login(user)
+        data = {"category": self.cat.pk, "title": "Maqola", "date": "2026-10-01", "quantity": "1",
+                "file": SimpleUploadedFile("maqola.pdf", b"%PDF-1.4 test", content_type="application/pdf")}
+        data.update(extra)
+        return self.client.post(reverse("activity_create"), data)
+
+    def test_upload_review_progress(self):
+        r = self._upload(self.po)
+        self.assertEqual(r.status_code, 302)
+        act = Activity.objects.get()
+        self.assertEqual(act.status, Status.PENDING)
+        self.assertEqual(act.original_filename, "maqola.pdf")
+        self.assertIsNone(next(x for x in user_progress(self.po, self.year)["rows"] if x.category == self.cat).percent or None)
+
+        self.client.force_login(self.mudir)
+        r = self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve", "comment": ""})
+        self.assertEqual(r.status_code, 302)
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.APPROVED)
+        row = next(x for x in user_progress(self.po, self.year)["rows"] if x.category == self.cat)
+        self.assertEqual(row.percent, 100)
+
+        # Tasdiqlangan ishni o'qituvchi tahrirlay olmaydi
+        self.client.force_login(self.po)
+        self.assertEqual(self.client.get(reverse("activity_edit", args=[act.pk])).status_code, 403)
+
+    def test_file_required(self):
+        r = self._upload(self.po, file="")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Activity.objects.exists())
+
+    def test_bad_extension_rejected(self):
+        r = self._upload(self.po, file=SimpleUploadedFile("x.exe", b"MZ"))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Activity.objects.exists())
+
+    def test_reject_needs_comment(self):
+        self._upload(self.po)
+        act = Activity.objects.get()
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "reject", "comment": ""})
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.PENDING)
+
+    def test_mudir_cannot_approve_own(self):
+        self._upload(self.mudir)
+        act = Activity.objects.get()
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.PENDING)
+        self.client.force_login(self.admin)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.APPROVED)
+
+    def test_permissions(self):
+        self._upload(self.po)
+        act = Activity.objects.get()
+        self.client.force_login(self.po2)
+        self.assertEqual(self.client.get(reverse("activity_detail", args=[act.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("activity_file", args=[act.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("review_queue")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("report")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("user_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("teacher_detail", args=[self.po.pk])).status_code, 403)
+        self.client.force_login(self.mudir)
+        self.assertEqual(self.client.get(reverse("activity_file", args=[act.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("user_list")).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 302)
+
+    def test_pages_render(self):
+        self._upload(self.po)
+        for user, names in [
+            (self.po, ["dashboard", "activity_list", "activity_create", "plan", "profile_edit"]),
+            (self.mudir, ["dashboard", "review_queue", "teacher_list", "report", "plan"]),
+            (self.admin, ["dashboard", "user_list", "user_create", "plan_edit", "plan_import", "report"]),
+        ]:
+            self.client.force_login(user)
+            for name in names:
+                with self.subTest(user=user.username, page=name):
+                    self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("report_export"))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("spreadsheetml", r["Content-Type"])
+        r = self.client.get(reverse("teacher_export", args=[self.po.pk]))
+        self.assertEqual(r.status_code, 200)
+
+    def test_admin_creates_user(self):
+        self.client.force_login(self.admin)
+        r = self.client.post(reverse("user_create"), {
+            "username": "yangi", "role": "po", "last_name": "Test", "first_name": "T", "position": "",
+            "employment_type": "asosiy", "rate": "1", "is_active": "on", "password": "Kuchli-parol-2026",
+        })
+        self.assertEqual(r.status_code, 200)  # lavozim majburiy
+        r = self.client.post(reverse("user_create"), {
+            "username": "yangi", "role": "po", "last_name": "Test", "first_name": "T", "position": "dotsent",
+            "employment_type": "asosiy", "rate": "1", "is_active": "on", "password": "Kuchli-parol-2026",
+        })
+        self.assertEqual(r.status_code, 302)
+        u = User.objects.get(username="yangi")
+        self.assertTrue(u.check_password("Kuchli-parol-2026"))
+        self.assertFalse(u.is_staff)

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load kafedra %}
+{% block title %}Bosh sahifa{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <div class="page-title">Assalomu alaykum, {{ request.user.first_name|default:request.user.username }}!</div>
+    <div class="text-muted">{{ request.user.get_role_display }}{% if year %} · {{ year.name }} o'quv yili{% endif %}</div>
+  </div>
+  {% if request.user.is_teacher %}<a class="btn btn-primary" href="{% url 'activity_create' %}"><i class="bi bi-cloud-arrow-up me-1"></i>Ish yuklash</a>{% endif %}
+</div>
+
+{% if not year %}
+  <div class="alert alert-warning">O'quv yili va SHIR rejasi hali kiritilmagan.
+    {% if request.user.is_admin_role %}Serverda <code>python manage.py seed_shir</code> buyrug'ini bajaring yoki <a href="{% url 'admin:activities_academicyear_add' %}">o'quv yilini yarating</a>, so'ng <a href="{% url 'plan_import' %}">rejani Excel'dan import qiling</a>.{% else %}Administratorga murojaat qiling.{% endif %}</div>
+{% endif %}
+
+{% if stats %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg"><div class="card stat"><div class="value">{{ stats.users }}</div><div class="label">Faol foydalanuvchi</div></div></div>
+  <div class="col-6 col-lg"><div class="card stat"><div class="value">{{ stats.teachers }}</div><div class="label">Professor-o'qituvchi</div></div></div>
+  <div class="col-6 col-lg"><div class="card stat"><div class="value">{{ stats.activities }}</div><div class="label">Yuklangan ishlar</div></div></div>
+  <div class="col-6 col-lg"><div class="card stat"><div class="value">{{ stats.approved }}</div><div class="label">Tasdiqlangan</div></div></div>
+  <div class="col-6 col-lg"><div class="card stat"><div class="value">{{ stats.norms }}</div><div class="label">Reja normalari</div></div></div>
+</div>
+{% endif %}
+
+{% if kafedra is not None %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center">Kafedra bo'yicha reja bajarilishi
+        {% if kafedra_overall is not None %}<span class="badge text-bg-{{ kafedra_overall|pct_color }} ms-2">{{ kafedra_overall }}%</span>{% endif %}
+        <a class="ms-auto small" href="{% url 'report' %}">To'liq hisobot →</a></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>O'qituvchi</th><th>Lavozim</th><th style="width:40%">Bajarilish</th><th class="text-center">Kutilmoqda</th></tr></thead>
+          <tbody>
+          {% for r in kafedra %}
+            <tr>
+              <td><a class="text-decoration-none" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.short_name }}</a></td>
+              <td class="small text-muted">{{ r.user.get_position_display|default:"—" }}</td>
+              <td>{% if r.overall is not None %}<div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1"><div class="progress-bar bg-{{ r.overall|pct_color }}" style="width:{{ r.overall }}%"></div></div><span class="small" style="width:38px">{{ r.overall }}%</span></div>{% else %}<span class="small text-muted">lavozim/reja yo'q</span>{% endif %}</td>
+              <td class="text-center">{% if r.pending_total %}<span class="badge text-bg-warning">{{ r.pending_total }}</span>{% else %}—{% endif %}</td>
+            </tr>
+          {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">Hali professor-o'qituvchilar qo'shilmagan.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header d-flex">Tasdiq kutayotgan ishlar <a class="ms-auto small" href="{% url 'review_queue' %}">Hammasi →</a></div>
+      <ul class="list-group list-group-flush">
+        {% for a in pending %}
+          <li class="list-group-item"><a class="text-decoration-none" href="{% url 'activity_detail' a.pk %}">{{ a.title|truncatechars:60 }}</a>
+            <div class="small text-muted">{{ a.user.short_name }} · {{ a.category.short_name }} · {{ a.created_at|date:"d.m.Y" }}</div></li>
+        {% empty %}<li class="list-group-item text-muted text-center py-4">Tasdiq kutayotgan ish yo'q <i class="bi bi-emoji-smile"></i></li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if progress %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header d-flex align-items-center">Mening rejam{% if request.user.position %} ({{ request.user.get_position_display }}){% endif %}
+        {% if progress.overall is not None %}<span class="badge text-bg-{{ progress.overall|pct_color }} ms-2">{{ progress.overall }}%</span>{% endif %}
+        <a class="ms-auto small" href="{% url 'teacher_export' request.user.pk %}"><i class="bi bi-file-earmark-excel"></i> Excel</a></div>
+      <div class="card-body p-0">
+        {% if not request.user.position %}<div class="alert alert-warning m-3">Lavozimingiz kiritilmagan, shuning uchun reja ko'rsatilmaydi. Administratorga murojaat qiling.</div>{% endif %}
+        {% include "includes/progress_table.html" with can_add=True %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between"><span class="fw-semibold">Profil to'liqligi</span><span>{{ request.user.profile_completeness }}%</span></div>
+        <div class="progress my-2"><div class="progress-bar bg-{{ request.user.profile_completeness|pct_color }}" style="width:{{ request.user.profile_completeness }}%"></div></div>
+        {% if request.user.profile_completeness < 100 %}<a class="small" href="{% url 'profile_edit' %}">Ma'lumotlarni to'ldirish →</a>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header d-flex">Oxirgi yuklanganlar <a class="ms-auto small" href="{% url 'activity_list' %}">Hammasi →</a></div>
+      <ul class="list-group list-group-flush">
+        {% for a in recent %}
+          <li class="list-group-item"><a class="text-decoration-none" href="{% url 'activity_detail' a.pk %}">{{ a.title|truncatechars:50 }}</a>
+            <div class="small d-flex"><span class="text-muted">{{ a.category.short_name|truncatechars:34 }}</span><span class="badge text-bg-{{ a.status|status_color }} ms-auto">{{ a.get_status_display }}</span></div></li>
+        {% empty %}<li class="list-group-item text-muted text-center py-4">Hali ish yuklanmagan.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

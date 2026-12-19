@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Rejani import qilish{% endblock %}
+{% block content %}
+<div class="page-title">SHIR rejasini Excel'dan import qilish</div>
+<div class="row g-3 mt-1">
+  <div class="col-lg-6"><div class="card"><div class="card-body">
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button class="btn btn-primary"><i class="bi bi-upload"></i> Import qilish</button>
+      <a class="btn btn-light" href="{% url 'plan' %}">Bekor qilish</a>
+    </form>
+  </div></div></div>
+  <div class="col-lg-6"><div class="hint-box">
+    <strong>Fayl talablari</strong>
+    <ul class="mb-0 mt-1">
+      <li>Birinchi varaqda <em>«TR | Lavozim | ...»</em> sarlavhali qator bo'lishi kerak.</li>
+      <li>C ustunidan boshlab 25 ta faoliyat turi SHIR namunasidagi tartibda keladi.</li>
+      <li>Lavozim qatorlari: Professor, Dotsent, Katta o'qituvchi, Assistent, Stajor-o'qituvchi.</li>
+      <li>«1*», «1**» qatorlari izoh sifatida saqlanadi.</li>
+      <li>Tanlangan o'quv yilining eski normalari almashtiriladi; yuklangan ishlar saqlanib qoladi.</li>
+    </ul>
+  </div></div>
+</div>
+{% endblock %}

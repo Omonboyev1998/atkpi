@@ -1,0 +1,91 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+
+from .decorators import role_required
+from .forms import AdminSetPasswordForm, ProfileForm, UserAdminForm
+from .models import Role, User
+
+
+@login_required
+def profile(request):
+    return redirect("teacher_detail", pk=request.user.pk) if request.user.is_teacher else redirect("profile_edit")
+
+
+PROFILE_SECTIONS = [
+    ("Asosiy ma'lumotlar", ["last_name", "first_name", "middle_name", "gender", "birth_date", "phone", "email", "photo"]),
+    ("Ma'lumoti", ["education_institution", "graduation_year", "specialty", "pedagogical_experience"]),
+    ("Ilmiy daraja va unvon", ["academic_degree", "academic_title", "science_field"]),
+    ("Ilmiy profillar", ["orcid", "scopus_id", "google_scholar", "h_index", "scopus_citations", "bio"]),
+]
+
+
+@login_required
+def profile_edit(request):
+    form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Profil ma'lumotlari saqlandi.")
+        return redirect("profile")
+    return render(request, "accounts/profile_form.html", {"form": form, "sections": PROFILE_SECTIONS})
+
+
+@login_required
+def user_photo(request, pk):
+    """Rasmlar ochiq URL bilan berilmaydi — faqat tizimga kirganlar ko'radi."""
+    obj = get_object_or_404(User, pk=pk)
+    if not obj.photo:
+        raise Http404
+    try:
+        return FileResponse(obj.photo.open("rb"))
+    except FileNotFoundError:
+        raise Http404
+
+
+@role_required()
+def user_list(request):
+    users = User.objects.all()
+    q = request.GET.get("q", "").strip()
+    role = request.GET.get("role", "")
+    if q:
+        users = users.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(username__icontains=q))
+    if role:
+        users = users.filter(role=role)
+    return render(request, "accounts/user_list.html", {"users": users, "q": q, "role": role, "roles": Role.choices})
+
+
+@role_required()
+def user_create(request):
+    form = UserAdminForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        messages.success(request, f"{user.full_name} qo'shildi.")
+        return redirect("user_list")
+    return render(request, "accounts/user_form.html", {"form": form, "title": "Yangi foydalanuvchi"})
+
+
+@role_required()
+def user_edit(request, pk):
+    obj = get_object_or_404(User, pk=pk)
+    form = UserAdminForm(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        if obj == request.user and (form.cleaned_data["role"] != Role.ADMIN or not form.cleaned_data["is_active"]):
+            form.add_error(None, "O'zingizning administrator rolingizni olib tashlay yoki hisobingizni o'chira olmaysiz.")
+        else:
+            form.save()
+            messages.success(request, "Foydalanuvchi ma'lumotlari saqlandi.")
+            return redirect("user_list")
+    return render(request, "accounts/user_form.html", {"form": form, "title": obj.full_name, "obj": obj})
+
+
+@role_required()
+def user_set_password(request, pk):
+    obj = get_object_or_404(User, pk=pk)
+    form = AdminSetPasswordForm(obj, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"{obj.full_name} uchun yangi parol o'rnatildi.")
+        return redirect("user_list")
+    return render(request, "accounts/password_set.html", {"form": form, "obj": obj})
