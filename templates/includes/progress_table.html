@@ -1,20 +1,18 @@
 {% load kafedra %}
-<div class="table-responsive">
-<table class="table table-sm mb-0">
-  <thead><tr><th>Faoliyat turi</th><th class="text-center">Reja</th><th class="text-center">Bajarildi</th><th style="width:30%">Bajarilish</th>{% if can_add %}<th></th>{% endif %}</tr></thead>
+<div class="overflow-x-auto">
+<table class="table table-sm">
+  <thead><tr><th>Faoliyat turi</th><th class="text-center">Reja</th><th class="text-center">Bajarildi</th><th class="w-44">Bajarilish</th>{% if can_add %}<th class="w-10"></th>{% endif %}</tr></thead>
   <tbody>
   {% for g in progress.groups %}
-    <tr class="group-row"><td colspan="{% if can_add %}5{% else %}4{% endif %}">{{ g.label }}{% if g.percent is not None %}<span class="float-end">{{ g.percent }}%</span>{% endif %}</td></tr>
+    <tr class="group-row"><td colspan="{% if can_add %}5{% else %}4{% endif %}"><div class="flex items-center justify-between"><span>{{ g.label }}</span>{% if g.percent is not None %}<span>{{ g.percent }}%</span>{% endif %}</div></td></tr>
     {% for r in g.rows %}
-    <tr>
+    <tr class="row-hover">
       <td><span title="{{ r.category.name }}">{{ r.category.short_name }}</span>
-        {% if r.pending %}<span class="badge text-bg-warning ms-1" title="Tasdiq kutilmoqda">{{ r.pending }} kutilmoqda</span>{% endif %}</td>
-      <td class="text-center text-nowrap">{% if r.norm %}{{ r.norm.display|truncatechars:24 }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-      <td class="text-center">{% if r.done %}{{ r.done|num }} <span class="text-muted small">{{ r.category.unit }}</span>{% else %}<span class="text-muted">0</span>{% endif %}</td>
-      <td>{% if r.percent is not None %}
-        <div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1"><div class="progress-bar bg-{{ r.percent|pct_color }}" style="width:{{ r.percent }}%"></div></div><span class="small text-nowrap" style="width:38px">{{ r.percent }}%</span></div>
-        {% else %}<span class="text-muted small">reja yo'q</span>{% endif %}</td>
-      {% if can_add %}<td class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="{% url 'activity_create' %}?category={{ r.category.pk }}" title="Shu turga ish yuklash"><i class="bi bi-plus"></i></a></td>{% endif %}
+        {% if r.pending %}<span class="badge badge-soft badge-warning badge-sm ms-1" title="Tasdiq kutilmoqda">{{ r.pending }} kutilmoqda</span>{% endif %}</td>
+      <td class="max-w-28 truncate text-center">{% if r.norm %}<span title="{{ r.norm.text }}">{{ r.norm.display }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+      <td class="text-center whitespace-nowrap">{% if r.done %}<span class="font-medium">{{ r.done|num }}</span> <span class="text-base-content/50 text-xs">{{ r.category.unit }}</span>{% else %}<span class="text-base-content/40">0</span>{% endif %}</td>
+      <td>{% include "includes/progress_bar.html" with pct=r.percent %}</td>
+      {% if can_add %}<td class="text-end"><a class="btn btn-soft btn-primary btn-xs btn-square" href="{% url 'activity_create' %}?category={{ r.category.pk }}" title="Shu turga ish yuklash" aria-label="Shu turga ish yuklash"><span class="icon-[tabler--plus] size-4"></span></a></td>{% endif %}
     </tr>
     {% endfor %}
   {% endfor %}

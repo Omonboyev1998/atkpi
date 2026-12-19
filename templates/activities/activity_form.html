@@ -1,43 +1,48 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block crumbs %}Mening faoliyatim / {{ title }}{% endblock %}
 {% block content %}
-<div class="page-title">{{ title }}</div>
-<div class="text-muted mb-3">{{ year.name }} o'quv yili · yuklangan ish kafedra mudiri tasdig'idan so'ng rejaga qo'shiladi.</div>
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">{{ title }}</h1>
+  <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili · yuklangan ish kafedra mudiri tasdig'idan so'ng rejaga qo'shiladi.</p>
+</div>
 {% if obj and obj.status == 'rejected' %}
-  <div class="alert alert-danger"><strong>Rad etilgan sabab:</strong> {{ obj.review_comment|default:"izoh yo'q" }}</div>
+  <div class="alert alert-soft alert-error mb-5 flex items-start gap-3"><span class="icon-[tabler--alert-triangle] size-5 shrink-0"></span><div><span class="font-semibold">Rad etilgan sabab:</span> {{ obj.review_comment|default:"izoh yo'q" }}</div></div>
 {% endif %}
-<form method="post" enctype="multipart/form-data" class="row g-3">{% csrf_token %}
-  <div class="col-lg-8">
-    <div class="card"><div class="card-body">
-      {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-      {% with f=form.category %}<div class="mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }} <span class="text-danger">*</span></label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
-      <div id="hintBox" class="hint-box mb-3 d-none"><i class="bi bi-info-circle me-1"></i><strong>Qanday hujjat yuklanadi:</strong> <span id="hintText"></span></div>
-      {% with f=form.title %}<div class="mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }} <span class="text-danger">*</span></label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
-      <div class="row">
-        {% with f=form.date %}<div class="col-md-6 mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }} <span class="text-danger">*</span></label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
-        {% with f=form.quantity %}<div class="col-md-6 mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }} <span class="text-muted small" id="unitLbl"></span></label>{{ f }}<div class="form-text">{{ f.help_text }}</div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
+<form method="post" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-12">{% csrf_token %}
+  <div class="card lg:col-span-8">
+    <div class="card-body space-y-4">
+      {% if form.non_field_errors %}<div class="alert alert-soft alert-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% include "includes/field.html" with field=form.category %}
+      <div id="hintBox" class="alert alert-soft alert-info hidden items-start gap-3"><span class="icon-[tabler--info-circle] size-5 shrink-0"></span><div><span class="font-semibold">Qanday hujjat yuklanadi:</span> <span id="hintText"></span></div></div>
+      {% include "includes/field.html" with field=form.title %}
+      <div class="grid gap-4 md:grid-cols-2">
+        {% include "includes/field.html" with field=form.date %}
+        {% include "includes/field.html" with field=form.quantity suffix=" " suffix_id="unitLbl" %}
       </div>
-      {% with f=form.source %}<div class="mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}<div class="form-text">{{ f.help_text }}</div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
-      <div class="row">
-        {% with f=form.co_authors %}<div class="col-md-6 mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
-        {% with f=form.link %}<div class="col-md-6 mb-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
+      {% include "includes/field.html" with field=form.source %}
+      <div class="grid gap-4 md:grid-cols-2">
+        {% include "includes/field.html" with field=form.co_authors %}
+        {% include "includes/field.html" with field=form.link %}
       </div>
-      {% with f=form.description %}<div class="mb-0"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endwith %}
-    </div></div>
-  </div>
-  <div class="col-lg-4">
-    <div class="card mb-3"><div class="card-header">Tasdiqlovchi hujjat</div><div class="card-body">
-      {% with f=form.file %}
-        {% if obj and obj.file %}<div class="small mb-2"><i class="bi bi-paperclip"></i> Joriy fayl: <a href="{% url 'activity_file' obj.pk %}" target="_blank">{{ obj.original_filename|default:"hujjat" }}</a></div>{% endif %}
-        <input type="file" name="file" id="id_file" class="form-control" accept="{{ f.field.widget.attrs.accept }}">
-        <div class="form-text">{{ f.help_text }}{% if obj and obj.file %} Yangi fayl tanlasangiz eskisi almashtiriladi.{% endif %}</div>
-        {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
-      {% endwith %}
-    </div></div>
-    <div class="d-grid gap-2">
-      <button class="btn btn-primary"><i class="bi bi-send me-1"></i>{% if obj %}Saqlash va qayta yuborish{% else %}Yuklash va tasdiqlashga yuborish{% endif %}</button>
-      <a class="btn btn-light" href="{% if obj %}{% url 'activity_detail' obj.pk %}{% else %}{% url 'activity_list' %}{% endif %}">Bekor qilish</a>
+      {% include "includes/field.html" with field=form.description %}
     </div>
+  </div>
+  <div class="space-y-4 lg:col-span-4">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Tasdiqlovchi hujjat</h2></div>
+      <div class="card-body pt-0">
+        {% with f=form.file %}
+          {% if obj and obj.file %}<div class="bg-base-200 rounded-box mb-3 flex items-center gap-2 p-3 text-sm"><span class="icon-[tabler--paperclip] size-4 shrink-0"></span><a class="link link-primary truncate" href="{% url 'activity_file' obj.pk %}" target="_blank">{{ obj.original_filename|default:"hujjat" }}</a></div>{% endif %}
+          <label class="label-text" for="id_file">Fayl tanlang</label>
+          <input type="file" name="file" id="id_file" class="input{% if f.errors %} is-invalid{% endif %}" accept="{{ f.field.widget.attrs.accept }}">
+          <p class="helper-text mt-1 text-sm">{{ f.help_text }}{% if obj and obj.file %} Yangi fayl tanlasangiz eskisi almashtiriladi.{% endif %}</p>
+          {% for e in f.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+        {% endwith %}
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block"><span class="icon-[tabler--send] size-5"></span>{% if obj %}Saqlash va qayta yuborish{% else %}Yuklash va tasdiqlashga yuborish{% endif %}</button>
+    <a class="btn btn-soft btn-secondary btn-block" href="{% if obj %}{% url 'activity_detail' obj.pk %}{% else %}{% url 'activity_list' %}{% endif %}">Bekor qilish</a>
   </div>
 </form>
 {{ hints|json_script:"cat-hints" }}
@@ -50,9 +55,9 @@
   const box = document.getElementById('hintBox'), txt = document.getElementById('hintText'), unit = document.getElementById('unitLbl');
   function update() {
     const h = hints[sel.value];
-    if (h && h.hint) { txt.textContent = h.hint + (h.required ? '' : ' (ixtiyoriy)'); box.classList.remove('d-none'); }
-    else box.classList.add('d-none');
-    unit.textContent = h ? '(' + h.unit + ')' : '';
+    if (h && h.hint) { txt.textContent = h.hint + (h.required ? '' : ' (ixtiyoriy)'); box.classList.remove('hidden'); box.classList.add('flex'); }
+    else { box.classList.add('hidden'); box.classList.remove('flex'); }
+    if (unit) unit.textContent = h ? '(' + h.unit + ')' : '';
   }
   sel.addEventListener('change', update); update();
 })();

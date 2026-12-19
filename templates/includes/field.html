@@ -1,0 +1,12 @@
+{% if field %}{% if field.is_hidden %}{{ field }}{% elif field.widget_type == 'checkbox' %}
+<div class="flex items-center gap-2 {{ wrap }}">{{ field }}<label class="label-text cursor-pointer text-base" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+{% if field.help_text %}<p class="helper-text mt-1 text-sm">{{ field.help_text }}</p>{% endif %}
+{% for e in field.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+{% else %}
+<div class="{{ wrap }}">
+  <label class="label-text" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-error">*</span>{% endif %}{% if suffix %} <span class="text-base-content/50" id="{{ suffix_id }}">{{ suffix }}</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<p class="helper-text mt-1 text-sm">{{ field.help_text|safe }}</p>{% endif %}
+  {% for e in field.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+</div>
+{% endif %}{% endif %}

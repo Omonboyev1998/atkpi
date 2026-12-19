@@ -5,7 +5,8 @@ ma'naviy-ma'rifiy** ishlarini yig'ib boruvchi veb-tizim. Har bir ish tasdiqlovch
 kafedra mudiri uni tasdiqlaydi va tizim o'qituvchining **SHIR rejasi** (lavozim bo'yicha yillik normalar)
 qanchalik bajarilganini avtomatik hisoblaydi.
 
-Texnologiyalar: Python 3.12+, Django 5.2, SQLite (lokal) / PostgreSQL (server), Bootstrap 5 (loyiha ichida, internetsiz ham ishlaydi), openpyxl.
+Texnologiyalar: Python 3.12+, Django 5.2, SQLite (lokal) / PostgreSQL (server), [FlyonUI](https://flyonui.com) 2 + Tailwind CSS 4 (Tabler ikonkalari), openpyxl.
+Interfeysda yorug' va qorong'i rejim bor, telefonda yon menyu ochiluvchi panelga aylanadi.
 
 ## Rollar
 
@@ -54,6 +55,20 @@ Bu `admin`, `mudir`, `po1`, `po2`, `po3` foydalanuvchilarini va namunaviy ishlar
 
 Testlar: `python manage.py test`
 
+## Dizayn (FlyonUI) ni o'zgartirish
+
+Tayyor CSS `static/css/app.css` faylida, shuning uchun loyihani ishga tushirish uchun Node.js **kerak emas**.
+Shablonlarga yangi Tailwind/FlyonUI klasslari qo'shsangiz, CSS'ni qayta yig'ing:
+
+```bash
+cd theme
+npm install
+npm run build      # yoki ishlab chiqishda: npm run watch
+```
+
+Manba fayl — `theme/src/app.css` (FlyonUI mavzulari: `light`, `dark`, `corporate`).
+FlyonUI JavaScript fayli (`static/vendor/flyonui/flyonui.js`) yon menyu va tablar uchun ishlatiladi.
+
 ## Yangi o'quv yili rejasi
 
 1. *Boshqaruv paneli → O'quv yillari* bo'limida yangi yil yarating va "Joriy" belgilang.
@@ -80,6 +95,7 @@ activities/        o'quv yili, faoliyat turi, reja normasi, bajarilgan ish
   services.py      reja bajarilishini hisoblash
   exports.py       Excel hisobotlar
 templates/         HTML sahifalar (o'zbek tilida)
-static/            CSS, Bootstrap
+static/            tayyor CSS (FlyonUI) va flyonui.js
+theme/             Tailwind/FlyonUI manba fayli va npm sozlamalari
 data/              SHIR reja 2026-2027 (Excel)
 ```

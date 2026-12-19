@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Kirish{% endblock %}
 {% block body %}
-<div class="login-wrap p-3">
-  <div class="card login-card shadow">
-    <div class="card-body p-4">
-      <div class="text-center mb-4">
-        <div class="display-6 text-primary"><i class="bi bi-mortarboard-fill"></i></div>
-        <h1 class="h4 fw-bold mb-0">{{ SITE_TITLE }}</h1>
-        <div class="text-muted small">{{ KAFEDRA_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</div>
+<div class="from-primary/15 via-base-200 to-base-200 flex min-h-screen items-center justify-center bg-gradient-to-br p-4">
+  <div class="card w-full max-w-md shadow-lg">
+    <div class="card-body p-8">
+      <div class="mb-6 flex flex-col items-center text-center">
+        <span class="bg-primary text-primary-content rounded-box mb-4 flex size-14 items-center justify-center"><span class="icon-[tabler--school] size-8"></span></span>
+        <h1 class="text-2xl font-semibold">{{ SITE_TITLE }}</h1>
+        <p class="text-base-content/60 mt-1 text-sm">{{ KAFEDRA_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</p>
       </div>
-      {% if form.errors %}<div class="alert alert-danger py-2 small">Login yoki parol noto'g'ri.</div>{% endif %}
-      <form method="post">{% csrf_token %}
-        <div class="mb-3">
-          <label class="form-label" for="id_username">Login</label>
-          <input class="form-control" id="id_username" name="username" autofocus autocomplete="username" required value="{{ form.username.value|default:'' }}">
+      {% if form.errors %}<div class="alert alert-soft alert-error mb-4 flex items-center gap-2 text-sm"><span class="icon-[tabler--alert-triangle] size-5"></span>Login yoki parol noto'g'ri.</div>{% endif %}
+      <form method="post" class="space-y-4">{% csrf_token %}
+        <div>
+          <label class="label-text" for="id_username">Login</label>
+          <input class="input" id="id_username" name="username" autofocus autocomplete="username" required value="{{ form.username.value|default:'' }}">
         </div>
-        <div class="mb-3">
-          <label class="form-label" for="id_password">Parol</label>
-          <input class="form-control" id="id_password" type="password" name="password" autocomplete="current-password" required>
+        <div>
+          <label class="label-text" for="id_password">Parol</label>
+          <input class="input" id="id_password" type="password" name="password" autocomplete="current-password" required>
         </div>
         <input type="hidden" name="next" value="{{ next }}">
-        <button class="btn btn-primary w-100" type="submit">Kirish</button>
+        <button class="btn btn-primary btn-block" type="submit">Kirish</button>
       </form>
-      <p class="text-muted small text-center mt-3 mb-0">Login va parolni kafedra administratoridan oling.</p>
+      <p class="text-base-content/60 mt-5 text-center text-sm">Login va parolni kafedra administratoridan oling.</p>
     </div>
   </div>
 </div>

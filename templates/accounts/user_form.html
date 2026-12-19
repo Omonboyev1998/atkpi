@@ -1,27 +1,33 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block crumbs %}Foydalanuvchilar / {{ title }}{% endblock %}
 {% block content %}
-<div class="page-title mb-3">{{ title }}</div>
-<div class="card" style="max-width:760px"><div class="card-body">
-  <form method="post" autocomplete="off">{% csrf_token %}
-    {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-    <div class="row">
-    {% for field in form %}
-      <div class="{% if field.name == 'is_active' %}col-12{% else %}col-md-6{% endif %} mb-3">
-        {% if field.widget_type == 'checkbox' %}
-          <div class="form-check mt-2">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-        {% else %}
-          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
-          {{ field }}
-        {% endif %}
-        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-        {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+<h1 class="mb-5 text-2xl font-semibold">{{ title }}</h1>
+<div class="grid gap-6 xl:grid-cols-12">
+  <div class="card xl:col-span-8"><div class="card-body">
+    <form method="post" autocomplete="off">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-soft alert-error mb-4">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="grid gap-4 md:grid-cols-2">
+        {% for field in form %}
+          {% if field.name == 'is_active' %}{% include "includes/field.html" with field=field wrap="md:col-span-2" %}
+          {% else %}{% include "includes/field.html" with field=field %}{% endif %}
+        {% endfor %}
       </div>
-    {% endfor %}
+      <div class="mt-6 flex gap-2">
+        <button class="btn btn-primary">Saqlash</button>
+        <a class="btn btn-soft btn-secondary" href="{% url 'user_list' %}">Bekor qilish</a>
+      </div>
+    </form>
+  </div></div>
+  <div class="alert alert-soft alert-info flex h-fit items-start gap-3 xl:col-span-4">
+    <span class="icon-[tabler--info-circle] size-5 shrink-0"></span>
+    <div class="space-y-2 text-sm">
+      <div class="font-semibold">Rollar</div>
+      <p><b>Administrator</b> — foydalanuvchilar va SHIR rejasini boshqaradi.</p>
+      <p><b>Kafedra mudiri</b> — ishlarni tasdiqlaydi, hisobot oladi va o'z ishlarini ham yuklaydi.</p>
+      <p><b>Professor-o'qituvchi</b> — o'z ma'lumotlari va ishlarini yuklaydi.</p>
+      <p>Mudir va PO uchun lavozim majburiy: reja shunga qarab hisoblanadi.</p>
     </div>
-    <div class="hint-box mb-3 small"><strong>Rollar:</strong> <em>Administrator</em> — foydalanuvchilar va rejani boshqaradi; <em>Kafedra mudiri</em> — ishlarni tasdiqlaydi, hisobot oladi va o'z ishlarini ham yuklaydi; <em>Professor-o'qituvchi</em> — o'z ma'lumotlari va ishlarini yuklaydi.</div>
-    <button class="btn btn-primary">Saqlash</button>
-    <a class="btn btn-light" href="{% url 'user_list' %}">Bekor qilish</a>
-  </form>
-</div></div>
+  </div>
+</div>
 {% endblock %}

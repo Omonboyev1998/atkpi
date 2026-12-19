@@ -1,0 +1,15 @@
+{
+  "name": "kafedra-theme",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i ./src/app.css -o ../static/css/app.css --minify",
+    "watch": "tailwindcss -i ./src/app.css -o ../static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@iconify-json/tabler": "^1.2.53",
+    "@iconify/tailwind4": "^1.2.3",
+    "@tailwindcss/cli": "^4.3.5",
+    "flyonui": "^2.4.1",
+    "tailwindcss": "^4.3.5"
+  }
+}

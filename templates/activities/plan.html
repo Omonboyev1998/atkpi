@@ -1,32 +1,35 @@
 {% extends "base.html" %}
 {% block title %}SHIR reja normalari{% endblock %}
+{% block crumbs %}SHIR reja normalari{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+<div class="mb-5 flex flex-wrap items-end gap-3">
   <div class="me-auto">
-    <div class="page-title">SHIR reja normalari</div>
-    <div class="text-muted small">{{ year.name|default:"" }} o'quv yili · lavozimlar bo'yicha yillik reja</div>
+    <h1 class="text-2xl font-semibold">SHIR reja normalari</h1>
+    <p class="text-base-content/60 mt-1 text-sm">{{ year.name|default:"" }} o'quv yili · lavozimlar bo'yicha yillik reja</p>
   </div>
   {% if request.user.is_admin_role %}
-    <a class="btn btn-sm btn-outline-primary" href="{% url 'plan_edit' %}"><i class="bi bi-pencil-square"></i> Tahrirlash</a>
-    <a class="btn btn-sm btn-outline-success" href="{% url 'plan_import' %}"><i class="bi bi-file-earmark-arrow-up"></i> Excel'dan import</a>
+    <a class="btn btn-soft btn-primary btn-sm" href="{% url 'plan_edit' %}"><span class="icon-[tabler--pencil] size-4"></span>Tahrirlash</a>
+    <a class="btn btn-soft btn-success btn-sm" href="{% url 'plan_import' %}"><span class="icon-[tabler--file-upload] size-4"></span>Excel'dan import</a>
   {% endif %}
 </div>
-<div class="card"><div class="table-responsive">
-<table class="table table-sm table-bordered mb-0 matrix">
-  <thead><tr><th class="text-start" style="min-width:320px">Faoliyat turi</th><th>Birlik</th>{% for k,v in positions %}<th class="rot">{{ v }}</th>{% endfor %}</tr></thead>
+<div class="card">
+<div class="overflow-x-auto">
+<table class="table table-sm matrix">
+  <thead><tr><th class="text-start">Faoliyat turi</th><th class="text-center">Birlik</th>{% for k,v in positions %}<th class="rot text-center">{{ v }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for label, items in rows %}
     <tr class="group-row"><td colspan="{{ positions|length|add:2 }}" class="text-start">{{ label }}</td></tr>
     {% for c, norms in items %}
-    <tr>
-      <td class="text-start"><div class="fw-semibold">{{ c.short_name }}</div><div class="text-muted" style="font-size:.75rem">{{ c.name }}</div></td>
-      <td class="text-muted">{{ c.unit }}</td>
-      {% for n in norms %}<td>{% if n %}<span title="{{ n.text }}">{{ n.display|truncatechars:22 }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>{% endfor %}
+    <tr class="row-hover">
+      <td class="text-start min-w-64 max-w-md whitespace-normal"><div class="font-medium">{{ c.short_name }}</div><div class="text-base-content/60 text-xs">{{ c.name }}</div></td>
+      <td class="text-base-content/60">{{ c.unit }}</td>
+      {% for n in norms %}<td class="max-w-32 whitespace-normal">{% if n %}<span title="{{ n.text }}">{{ n.display|truncatechars:22 }}</span>{% else %}<span class="text-base-content/30">—</span>{% endif %}</td>{% endfor %}
     </tr>
     {% endfor %}
   {% endfor %}
   </tbody>
 </table>
-</div></div>
-{% if year.notes %}<div class="card mt-3"><div class="card-body small"><strong>Izohlar:</strong><br>{{ year.notes|linebreaksbr }}</div></div>{% endif %}
+</div>
+</div>
+{% if year.notes %}<div class="alert alert-soft alert-info mt-5 flex items-start gap-3 text-sm"><span class="icon-[tabler--info-circle] size-5 shrink-0"></span><div><span class="font-semibold">Izohlar:</span><br>{{ year.notes|linebreaksbr }}</div></div>{% endif %}
 {% endblock %}

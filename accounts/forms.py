@@ -6,18 +6,30 @@ from .models import User
 
 
 class BootstrapMixin:
-    """Form maydonlariga Bootstrap klasslarini qo'shadi."""
+    """Form maydonlariga FlyonUI klasslarini qo'shadi (nomi tarixiy sabablarga ko'ra qolgan)."""
 
     def _apply_bootstrap(self):
         for field in self.fields.values():
             w = field.widget
-            if isinstance(w, (forms.CheckboxInput,)):
-                css = "form-check-input"
+            if isinstance(w, forms.CheckboxInput):
+                css = "checkbox checkbox-primary"
             elif isinstance(w, (forms.Select, forms.SelectMultiple)):
-                css = "form-select"
+                css = "select"
+            elif isinstance(w, forms.Textarea):
+                css = "textarea"
             else:
-                css = "form-control"
+                css = "input"
             w.attrs["class"] = (w.attrs.get("class", "") + " " + css).strip()
+
+    def is_valid(self):
+        valid = super().is_valid()
+        # Xatoli maydonlar FlyonUI'da qizil chegara bilan ko'rsatiladi.
+        for name in self.errors:
+            if name in self.fields:
+                w = self.fields[name].widget
+                if "is-invalid" not in w.attrs.get("class", ""):
+                    w.attrs["class"] = (w.attrs.get("class", "") + " is-invalid").strip()
+        return valid
 
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")

@@ -1,82 +1,142 @@
 {% load static %}<!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ SITE_TITLE }}{% endblock %} · {{ KAFEDRA_NAME }}</title>
-  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
-  <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <script>
+    (function () {
+      try { var t = localStorage.getItem('kafedra-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+    })();
+  </script>
   <link href="{% static 'css/app.css' %}" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="bg-base-200 text-base-content min-h-screen">
 {% block body %}
 {% with u=request.user url=request.resolver_match.url_name %}
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="title"><i class="bi bi-mortarboard-fill me-1"></i>{{ SITE_TITLE }}</div>
-      <div class="sub">{{ KAFEDRA_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</div>
-    </div>
-    <nav class="py-2">
-      <a class="nav-link {% if url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i>Bosh sahifa</a>
+<aside id="app-sidebar"
+       class="overlay [--auto-close:lg] drawer drawer-start hidden max-w-64 lg:flex lg:translate-x-0 lg:shadow-none overlay-open:translate-x-0 border-e border-base-content/10"
+       role="dialog" tabindex="-1">
+  <div class="drawer-header px-5 py-4 border-b border-base-content/10">
+    <a href="{% url 'dashboard' %}" class="flex items-center gap-3">
+      <span class="bg-primary text-primary-content rounded-field flex size-10 items-center justify-center">
+        <span class="icon-[tabler--school] size-6"></span>
+      </span>
+      <span class="leading-tight">
+        <span class="text-base-content block text-base font-semibold">{{ SITE_TITLE }}</span>
+        <span class="text-base-content/60 block text-xs">{{ KAFEDRA_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</span>
+      </span>
+    </a>
+    <button type="button" class="btn btn-text btn-circle btn-sm lg:hidden" aria-label="Yopish" data-overlay="#app-sidebar">
+      <span class="icon-[tabler--x] size-5"></span>
+    </button>
+  </div>
+
+  <div class="drawer-body px-3 pt-3">
+    <ul class="menu gap-0.5 p-0">
+      <li><a href="{% url 'dashboard' %}" class="{% if url == 'dashboard' %}menu-active{% endif %}"><span class="icon-[tabler--layout-dashboard] size-5"></span>Bosh sahifa</a></li>
       {% if u.is_teacher %}
-        <div class="nav-section">Mening faoliyatim</div>
-        <a class="nav-link {% if url == 'activity_create' %}active{% endif %}" href="{% url 'activity_create' %}"><i class="bi bi-cloud-arrow-up"></i>Ish yuklash</a>
-        <a class="nav-link {% if url == 'activity_list' or url == 'activity_edit' %}active{% endif %}" href="{% url 'activity_list' %}"><i class="bi bi-folder2-open"></i>Mening ishlarim</a>
-        <a class="nav-link {% if url == 'teacher_detail' and request.resolver_match.kwargs.pk == u.pk %}active{% endif %}" href="{% url 'teacher_detail' u.pk %}"><i class="bi bi-person-vcard"></i>Profilim va rejam</a>
+        <li class="menu-title pt-4">Mening faoliyatim</li>
+        <li><a href="{% url 'activity_create' %}" class="{% if url == 'activity_create' %}menu-active{% endif %}"><span class="icon-[tabler--cloud-upload] size-5"></span>Ish yuklash</a></li>
+        <li><a href="{% url 'activity_list' %}" class="{% if url == 'activity_list' or url == 'activity_edit' %}menu-active{% endif %}"><span class="icon-[tabler--folder-open] size-5"></span>Mening ishlarim</a></li>
+        <li><a href="{% url 'teacher_detail' u.pk %}" class="{% if url == 'teacher_detail' and request.resolver_match.kwargs.pk == u.pk %}menu-active{% endif %}"><span class="icon-[tabler--id-badge-2] size-5"></span>Profilim va rejam</a></li>
       {% endif %}
       {% if u.can_review %}
-        <div class="nav-section">Kafedra</div>
-        <a class="nav-link {% if url == 'review_queue' %}active{% endif %}" href="{% url 'review_queue' %}"><i class="bi bi-check2-square"></i>Tasdiqlash
-          {% if pending_review_count %}<span class="badge text-bg-warning ms-auto">{{ pending_review_count }}</span>{% endif %}</a>
-        <a class="nav-link {% if url == 'teacher_list' %}active{% endif %}" href="{% url 'teacher_list' %}"><i class="bi bi-people"></i>Professor-o'qituvchilar</a>
-        <a class="nav-link {% if url == 'report' %}active{% endif %}" href="{% url 'report' %}"><i class="bi bi-table"></i>Hisobot</a>
+        <li class="menu-title pt-4">Kafedra</li>
+        <li><a href="{% url 'review_queue' %}" class="{% if url == 'review_queue' %}menu-active{% endif %}"><span class="icon-[tabler--checklist] size-5"></span>Tasdiqlash
+          {% if pending_review_count %}<span class="badge badge-warning badge-sm ms-auto">{{ pending_review_count }}</span>{% endif %}</a></li>
+        <li><a href="{% url 'teacher_list' %}" class="{% if url == 'teacher_list' %}menu-active{% endif %}"><span class="icon-[tabler--users] size-5"></span>Professor-o'qituvchilar</a></li>
+        <li><a href="{% url 'report' %}" class="{% if url == 'report' %}menu-active{% endif %}"><span class="icon-[tabler--table] size-5"></span>Hisobot</a></li>
       {% endif %}
-      <a class="nav-link {% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}active{% endif %}" href="{% url 'plan' %}"><i class="bi bi-clipboard-data"></i>SHIR reja normalari</a>
+      <li class="{% if not u.can_review %}pt-1{% endif %}"><a href="{% url 'plan' %}" class="{% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}menu-active{% endif %}"><span class="icon-[tabler--clipboard-data] size-5"></span>SHIR reja normalari</a></li>
       {% if u.is_admin_role %}
-        <div class="nav-section">Administrator</div>
-        <a class="nav-link {% if url == 'user_list' or url == 'user_create' or url == 'user_edit' %}active{% endif %}" href="{% url 'user_list' %}"><i class="bi bi-person-gear"></i>Foydalanuvchilar</a>
-        <a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i>Boshqaruv paneli</a>
+        <li class="menu-title pt-4">Administrator</li>
+        <li><a href="{% url 'user_list' %}" class="{% if url == 'user_list' or url == 'user_create' or url == 'user_edit' or url == 'user_set_password' %}menu-active{% endif %}"><span class="icon-[tabler--user-cog] size-5"></span>Foydalanuvchilar</a></li>
+        <li><a href="{% url 'admin:index' %}"><span class="icon-[tabler--settings] size-5"></span>Boshqaruv paneli</a></li>
       {% endif %}
-    </nav>
-    <div class="user-box">
-      <div class="fw-semibold text-white">{{ u.short_name }}</div>
-      <div class="opacity-75 small">{{ u.get_role_display }}{% if u.position %} · {{ u.get_position_display }}{% endif %}</div>
-      <div class="d-flex gap-2 mt-2">
-        <a class="btn btn-sm btn-outline-light" href="{% url 'profile_edit' %}" title="Profil"><i class="bi bi-pencil"></i></a>
-        <a class="btn btn-sm btn-outline-light" href="{% url 'password_change' %}" title="Parolni o'zgartirish"><i class="bi bi-key"></i></a>
-        <form method="post" action="{% url 'logout' %}" class="ms-auto">{% csrf_token %}
-          <button class="btn btn-sm btn-light" type="submit"><i class="bi bi-box-arrow-right"></i> Chiqish</button>
-        </form>
+    </ul>
+  </div>
+
+  <div class="drawer-footer flex-col items-stretch gap-3 border-t border-base-content/10 p-4">
+    <div class="flex items-center gap-3">
+      {% include "includes/avatar.html" with person=u size="size-10" %}
+      <div class="min-w-0 leading-tight">
+        <div class="truncate font-medium">{{ u.short_name }}</div>
+        <div class="text-base-content/60 truncate text-xs">{{ u.get_role_display }}{% if u.position %} · {{ u.get_position_display }}{% endif %}</div>
       </div>
     </div>
-  </aside>
-  <div class="main">
-    <div class="topbar">
-      <button class="btn btn-sm btn-outline-secondary d-lg-none" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="bi bi-list"></i></button>
-      <div class="text-muted small d-none d-md-block">{% block crumbs %}{% endblock %}</div>
+    <div class="flex gap-2">
+      <a class="btn btn-soft btn-secondary btn-sm btn-square" href="{% url 'profile_edit' %}" title="Profilni tahrirlash" aria-label="Profilni tahrirlash"><span class="icon-[tabler--pencil] size-4"></span></a>
+      <a class="btn btn-soft btn-secondary btn-sm btn-square" href="{% url 'password_change' %}" title="Parolni o'zgartirish" aria-label="Parolni o'zgartirish"><span class="icon-[tabler--key] size-4"></span></a>
+      <form method="post" action="{% url 'logout' %}" class="ms-auto">{% csrf_token %}
+        <button class="btn btn-soft btn-error btn-sm" type="submit"><span class="icon-[tabler--logout] size-4"></span>Chiqish</button>
+      </form>
+    </div>
+  </div>
+</aside>
+
+<div class="flex min-h-screen flex-col lg:ps-64">
+  <nav class="navbar bg-base-100 sticky top-0 z-10 gap-3 border-b border-base-content/10 px-4 lg:px-6">
+    <div class="navbar-start items-center gap-2">
+      <button type="button" class="btn btn-text btn-square lg:hidden" aria-haspopup="dialog" aria-expanded="false"
+              aria-controls="app-sidebar" aria-label="Menyu" data-overlay="#app-sidebar">
+        <span class="icon-[tabler--menu-2] size-5"></span>
+      </button>
+      <div class="text-base-content/60 hidden text-sm md:block">{% block crumbs %}{{ KAFEDRA_NAME }}{% endblock %}</div>
+    </div>
+    <div class="navbar-end items-center gap-2">
       {% if years %}
-      <form method="get" class="ms-auto d-flex align-items-center gap-2">
-        <label class="small text-muted text-nowrap" for="yearSel">O'quv yili</label>
-        <select id="yearSel" name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+      <form method="get" class="flex items-center gap-2">
+        <label class="text-base-content/60 hidden text-sm whitespace-nowrap sm:block" for="yearSel">O'quv yili</label>
+        <select id="yearSel" name="year" class="select select-sm w-auto" onchange="this.form.submit()">
           {% for y in years %}<option value="{{ y.pk }}" {% if selected_year and y.pk == selected_year.pk %}selected{% endif %}>{{ y.name }}{% if y.is_current %} (joriy){% endif %}</option>{% endfor %}
         </select>
       </form>
       {% endif %}
+      <button type="button" class="btn btn-text btn-circle" id="themeToggle" aria-label="Yorug'/qorong'i rejim" title="Yorug'/qorong'i rejim">
+        <span class="icon-[tabler--moon] size-5 theme-dark-hide"></span>
+        <span class="icon-[tabler--sun] size-5 theme-light-hide hidden"></span>
+      </button>
     </div>
-    <div class="content">
+  </nav>
+
+  <main class="flex-1 p-4 lg:p-6">
+    {% if messages %}
+    <div class="mb-4 space-y-2">
       {% for m in messages %}
-        <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show">{{ m }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <div class="alert alert-soft alert-{% if m.tags == 'error' %}error{% else %}{{ m.tags }}{% endif %} flex items-center gap-3" role="alert">
+          <span class="{% if m.tags == 'success' %}icon-[tabler--circle-check]{% elif m.tags == 'error' %}icon-[tabler--alert-triangle]{% else %}icon-[tabler--info-circle]{% endif %} size-5 shrink-0"></span>
+          <span class="grow">{{ m }}</span>
+          <button type="button" class="btn btn-text btn-circle btn-xs" aria-label="Yopish" onclick="this.closest('.alert').remove()"><span class="icon-[tabler--x] size-4"></span></button>
+        </div>
       {% endfor %}
-      {% block content %}{% endblock %}
     </div>
-  </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
 </div>
 {% endwith %}
 {% endblock %}
-<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/flyonui/flyonui.js' %}"></script>
+<script>
+  (function () {
+    var btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    function sync() {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      btn.querySelector('.theme-dark-hide').classList.toggle('hidden', dark);
+      btn.querySelector('.theme-light-hide').classList.toggle('hidden', !dark);
+    }
+    btn.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('kafedra-theme', next); } catch (e) {}
+      sync();
+    });
+    sync();
+  })();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

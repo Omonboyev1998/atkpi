@@ -1,0 +1,69 @@
+/* Kafedra faoliyati — FlyonUI (Tailwind CSS v4) mavzusi.
+   Yig'ish: cd theme && npm install && npm run build  ->  static/css/app.css */
+@import "tailwindcss";
+
+@plugin "flyonui" {
+  themes: light --default, dark --prefersdark, corporate;
+}
+@import "../node_modules/flyonui/variants.css";
+@source "../node_modules/flyonui/dist/index.js";
+
+@plugin "@iconify/tailwind4";
+
+/* Klasslar shu fayllardan qidiriladi */
+@source "../../templates";
+@source "../../accounts";
+@source "../../activities";
+
+/* Loyihaga xos qoidalar qatlamsiz yozilgan, shuning uchun FlyonUI standartidan ustun turadi */
+/* Hisobot va reja matritsalari */
+.matrix th.rot {
+  white-space: normal;
+  min-width: 6rem;
+  max-width: 8rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: bottom;
+}
+.matrix td:not(.text-start):not(.sticky-col) { text-align: center; }
+.matrix .sticky-col {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--color-base-100);
+  text-align: start;
+}
+.matrix td.done-full { background-color: color-mix(in oklab, var(--color-success) 16%, transparent); }
+.matrix td.done-part { background-color: color-mix(in oklab, var(--color-warning) 16%, transparent); }
+
+.group-row > td {
+  background-color: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.dl-grid {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) 1fr;
+  gap: 0.5rem 1rem;
+}
+.dl-grid dt { color: color-mix(in oklab, var(--color-base-content) 60%, transparent); }
+@media (max-width: 640px) {
+  .dl-grid { grid-template-columns: 1fr; }
+  .dl-grid dd { margin-bottom: 0.25rem; }
+}
+
+/* Qatlamsiz qoidalar FlyonUI standartidan ustun turadi */
+/* Grid ichidagi kartalar keng jadval tufayli ekrandan chiqib ketmasin */
+.card { min-width: 0; }
+
+.card-title {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+}
+
+@media print {
+  .no-print, #app-sidebar, nav.navbar { display: none !important; }
+  .lg\:ps-64 { padding-inline-start: 0 !important; }
+}

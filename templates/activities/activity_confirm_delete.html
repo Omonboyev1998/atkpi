@@ -1,13 +1,20 @@
 {% extends "base.html" %}
 {% block title %}O'chirish{% endblock %}
 {% block content %}
-<div class="card" style="max-width:560px"><div class="card-body">
-  <h5>Ishni o'chirasizmi?</h5>
-  <p class="mb-1"><strong>{{ obj.title }}</strong></p>
-  <p class="text-muted small">{{ obj.category.short_name }} · {{ obj.date|date:"d.m.Y" }}. Ilova qilingan hujjat ham o'chiriladi, buni qaytarib bo'lmaydi.</p>
-  <form method="post" class="d-flex gap-2">{% csrf_token %}
-    <button class="btn btn-danger">Ha, o'chirish</button>
-    <a class="btn btn-light" href="{% url 'activity_detail' obj.pk %}">Bekor qilish</a>
-  </form>
-</div></div>
+<div class="card max-w-xl">
+  <div class="card-body">
+    <div class="flex items-start gap-4">
+      <span class="bg-error/10 text-error flex size-12 shrink-0 items-center justify-center rounded-full"><span class="icon-[tabler--trash] size-6"></span></span>
+      <div>
+        <h1 class="text-lg font-semibold">Ishni o'chirasizmi?</h1>
+        <p class="mt-1 font-medium">{{ obj.title }}</p>
+        <p class="text-base-content/60 mt-1 text-sm">{{ obj.category.short_name }} · {{ obj.date|date:"d.m.Y" }}. Ilova qilingan hujjat ham o'chiriladi, buni qaytarib bo'lmaydi.</p>
+      </div>
+    </div>
+    <form method="post" class="mt-5 flex justify-end gap-2">{% csrf_token %}
+      <a class="btn btn-soft btn-secondary" href="{% url 'activity_detail' obj.pk %}">Bekor qilish</a>
+      <button class="btn btn-error">Ha, o'chirish</button>
+    </form>
+  </div>
+</div>
 {% endblock %}

@@ -1,20 +1,20 @@
 {% load kafedra %}
-<div class="table-responsive">
-<table class="table table-hover table-sm mb-0">
-  <thead><tr><th>Sana</th>{% if show_user %}<th>O'qituvchi</th>{% endif %}<th>Faoliyat turi</th><th>Nomi</th><th class="text-center">Miqdor</th><th>Holati</th><th></th></tr></thead>
+<div class="overflow-x-auto">
+<table class="table">
+  <thead><tr><th>Sana</th>{% if show_user %}<th>O'qituvchi</th>{% endif %}<th>Faoliyat turi</th><th>Nomi</th><th class="text-center">Miqdor</th><th>Holati</th><th class="w-10"></th></tr></thead>
   <tbody>
   {% for a in items %}
-    <tr>
-      <td class="text-nowrap">{{ a.date|date:"d.m.Y" }}</td>
-      {% if show_user %}<td class="text-nowrap">{{ a.user.short_name }}</td>{% endif %}
-      <td class="small">{{ a.category.short_name }}</td>
-      <td><a href="{% url 'activity_detail' a.pk %}" class="text-decoration-none">{{ a.title|truncatechars:70 }}</a>{% if a.file %} <i class="bi bi-paperclip text-muted" title="Hujjat ilova qilingan"></i>{% endif %}</td>
+    <tr class="row-hover">
+      <td class="whitespace-nowrap text-sm">{{ a.date|date:"d.m.Y" }}</td>
+      {% if show_user %}<td class="whitespace-nowrap"><div class="flex items-center gap-2">{% include "includes/avatar.html" with person=a.user size="size-8" text="text-sm" %}<span>{{ a.user.short_name }}</span></div></td>{% endif %}
+      <td class="text-base-content/70 text-sm">{{ a.category.short_name }}</td>
+      <td><a href="{% url 'activity_detail' a.pk %}" class="link link-hover link-primary font-medium">{{ a.title|truncatechars:70 }}</a>{% if a.file %} <span class="icon-[tabler--paperclip] text-base-content/50 size-4 align-middle" title="Hujjat ilova qilingan"></span>{% endif %}</td>
       <td class="text-center">{{ a.quantity|num }}</td>
-      <td><span class="badge text-bg-{{ a.status|status_color }}">{{ a.get_status_display }}</span></td>
-      <td class="text-end"><a class="btn btn-sm btn-light py-0" href="{% url 'activity_detail' a.pk %}"><i class="bi bi-chevron-right"></i></a></td>
+      <td><span class="badge badge-soft badge-{{ a.status|status_color }} badge-sm whitespace-nowrap">{{ a.get_status_display }}</span></td>
+      <td class="text-end"><a class="btn btn-text btn-circle btn-sm" href="{% url 'activity_detail' a.pk %}" aria-label="Ochish"><span class="icon-[tabler--chevron-right] size-5"></span></a></td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="text-center text-muted py-4">{{ empty|default:"Hali ishlar yo'q." }}</td></tr>
+    <tr><td colspan="7" class="text-base-content/60 py-10 text-center">{{ empty|default:"Hali ishlar yo'q." }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

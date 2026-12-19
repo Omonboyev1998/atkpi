@@ -1,75 +1,81 @@
 {% extends "base.html" %}
 {% load kafedra %}
 {% block title %}{{ obj.title|truncatechars:40 }}{% endblock %}
+{% block crumbs %}Ishlar / {{ obj.category.short_name }}{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap align-items-start gap-2 mb-3">
-  <div class="me-auto">
-    <div class="page-title">{{ obj.title }}</div>
-    <div class="text-muted">{{ obj.category.get_group_display }} · {{ obj.category.short_name }}</div>
+<div class="mb-5 flex flex-wrap items-start gap-3">
+  <div class="me-auto min-w-0">
+    <div class="text-base-content/60 text-sm">{{ obj.category.get_group_display }} · {{ obj.category.short_name }}</div>
+    <h1 class="mt-1 text-2xl font-semibold">{{ obj.title }}</h1>
   </div>
-  <span class="badge fs-6 text-bg-{{ obj.status|status_color }}">{{ obj.get_status_display }}</span>
+  <span class="badge badge-soft badge-{{ obj.status|status_color }} badge-lg"><span class="{{ obj.status|status_icon }} size-4"></span>{{ obj.get_status_display }}</span>
   {% if request.user.pk == obj.user_id and obj.status != 'approved' %}
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'activity_edit' obj.pk %}"><i class="bi bi-pencil"></i> Tahrirlash</a>
-    <a class="btn btn-outline-danger btn-sm" href="{% url 'activity_delete' obj.pk %}"><i class="bi bi-trash"></i></a>
+    <a class="btn btn-soft btn-primary btn-sm" href="{% url 'activity_edit' obj.pk %}"><span class="icon-[tabler--pencil] size-4"></span>Tahrirlash</a>
+    <a class="btn btn-soft btn-error btn-sm btn-square" href="{% url 'activity_delete' obj.pk %}" title="O'chirish" aria-label="O'chirish"><span class="icon-[tabler--trash] size-4"></span></a>
   {% endif %}
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-7">
-    <div class="card mb-3"><div class="card-body">
+<div class="grid gap-6 xl:grid-cols-12">
+  <div class="space-y-6 xl:col-span-7">
+    <div class="card"><div class="card-body">
       <dl class="dl-grid">
-        <dt>O'qituvchi</dt><dd>{% if request.user.can_review %}<a href="{% url 'teacher_detail' obj.user.pk %}">{{ obj.user.full_name }}</a>{% else %}{{ obj.user.full_name }}{% endif %} <span class="text-muted small">({{ obj.user.get_position_display|default:"lavozim yo'q" }})</span></dd>
+        <dt>O'qituvchi</dt><dd>{% if request.user.can_review %}<a class="link link-primary" href="{% url 'teacher_detail' obj.user.pk %}">{{ obj.user.full_name }}</a>{% else %}{{ obj.user.full_name }}{% endif %} <span class="text-base-content/60 text-sm">({{ obj.user.get_position_display|default:"lavozim yo'q" }})</span></dd>
         <dt>O'quv yili</dt><dd>{{ obj.year.name }}</dd>
         <dt>Faoliyat turi</dt><dd>{{ obj.category.name }}</dd>
         <dt>Sana</dt><dd>{{ obj.date|date:"d.m.Y" }}</dd>
         <dt>Miqdori</dt><dd>{{ obj.quantity|num }} {{ obj.category.unit }}</dd>
         {% if obj.source %}<dt>Nashr / tadbir joyi</dt><dd>{{ obj.source }}</dd>{% endif %}
         {% if obj.co_authors %}<dt>Hammualliflar</dt><dd>{{ obj.co_authors }}</dd>{% endif %}
-        {% if obj.link %}<dt>Havola</dt><dd><a href="{{ obj.link }}" target="_blank" rel="noopener noreferrer">{{ obj.link|truncatechars:60 }}</a></dd>{% endif %}
+        {% if obj.link %}<dt>Havola</dt><dd><a class="link link-primary break-all" href="{{ obj.link }}" target="_blank" rel="noopener noreferrer">{{ obj.link|truncatechars:60 }}</a></dd>{% endif %}
         {% if obj.description %}<dt>Tavsif</dt><dd>{{ obj.description|linebreaksbr }}</dd>{% endif %}
         <dt>Yuklangan</dt><dd>{{ obj.created_at|date:"d.m.Y H:i" }}</dd>
       </dl>
     </div></div>
 
     {% if obj.reviewed_by %}
-    <div class="card mb-3 border-{{ obj.status|status_color }}"><div class="card-body">
-      <div class="fw-semibold">{{ obj.get_status_display }} — {{ obj.reviewed_by.short_name }}, {{ obj.reviewed_at|date:"d.m.Y H:i" }}</div>
-      {% if obj.review_comment %}<div class="mt-1">{{ obj.review_comment|linebreaksbr }}</div>{% endif %}
-    </div></div>
+    <div class="alert alert-soft alert-{{ obj.status|status_color }} flex items-start gap-3">
+      <span class="{{ obj.status|status_icon }} size-5 shrink-0"></span>
+      <div><div class="font-semibold">{{ obj.get_status_display }} — {{ obj.reviewed_by.short_name }}, {{ obj.reviewed_at|date:"d.m.Y H:i" }}</div>
+      {% if obj.review_comment %}<div class="mt-1">{{ obj.review_comment|linebreaksbr }}</div>{% endif %}</div>
+    </div>
     {% endif %}
 
     {% if form %}
-    <div class="card border-primary"><div class="card-header">Ko'rib chiqish</div><div class="card-body">
-      <form method="post">{% csrf_token %}
-        <input type="hidden" name="decision" id="decision" value="approve">
-        <label class="form-label" for="{{ form.comment.id_for_label }}">Izoh <span class="text-muted small">(rad etilsa majburiy)</span></label>
-        {{ form.comment }}
-        {% for e in form.comment.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
-        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="next" value="1" id="nextChk" checked><label class="form-check-label small" for="nextChk">Keyingi kutilayotgan ishga o'tish</label></div>
-        <div class="d-flex gap-2 mt-3">
-          <button class="btn btn-success" onclick="document.getElementById('decision').value='approve'"><i class="bi bi-check-lg"></i> Tasdiqlash</button>
-          <button class="btn btn-outline-danger" onclick="document.getElementById('decision').value='reject'"><i class="bi bi-x-lg"></i> Rad etish</button>
-        </div>
-      </form>
-    </div></div>
+    <div class="card border-primary/30 border">
+      <div class="card-header"><h2 class="card-title">Ko'rib chiqish</h2></div>
+      <div class="card-body pt-0">
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="decision" id="decision" value="approve">
+          <label class="label-text" for="{{ form.comment.id_for_label }}">Izoh <span class="text-base-content/50">(rad etilsa majburiy)</span></label>
+          {{ form.comment }}
+          {% for e in form.comment.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+          <div class="mt-3 flex items-center gap-2"><input class="checkbox checkbox-primary checkbox-sm" type="checkbox" name="next" value="1" id="nextChk" checked><label class="label-text cursor-pointer" for="nextChk">Keyingi kutilayotgan ishga o'tish</label></div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button class="btn btn-success" onclick="document.getElementById('decision').value='approve'"><span class="icon-[tabler--check] size-5"></span>Tasdiqlash</button>
+            <button class="btn btn-soft btn-error" onclick="document.getElementById('decision').value='reject'"><span class="icon-[tabler--x] size-5"></span>Rad etish</button>
+          </div>
+        </form>
+      </div>
+    </div>
     {% elif request.user.can_review and obj.user_id == request.user.pk and obj.status == 'pending' %}
-      <div class="alert alert-info small">O'zingiz yuklagan ishni administrator tasdiqlaydi.</div>
+      <div class="alert alert-soft alert-info flex items-center gap-3"><span class="icon-[tabler--info-circle] size-5"></span>O'zingiz yuklagan ishni administrator tasdiqlaydi.</div>
     {% endif %}
   </div>
 
-  <div class="col-lg-5">
-    <div class="card"><div class="card-header d-flex">Tasdiqlovchi hujjat
-      {% if obj.file %}<a class="ms-auto small" href="{% url 'activity_file' obj.pk %}?download=1"><i class="bi bi-download"></i> Yuklab olish</a>{% endif %}</div>
-      <div class="card-body">
+  <div class="xl:col-span-5">
+    <div class="card">
+      <div class="card-header flex items-center"><h2 class="card-title">Tasdiqlovchi hujjat</h2>
+        {% if obj.file %}<a class="btn btn-soft btn-primary btn-sm ms-auto" href="{% url 'activity_file' obj.pk %}?download=1"><span class="icon-[tabler--download] size-4"></span>Yuklab olish</a>{% endif %}</div>
+      <div class="card-body pt-0">
         {% if obj.file %}
-          <div class="small text-muted mb-2"><i class="bi bi-paperclip"></i> {{ obj.original_filename|default:"hujjat" }}</div>
+          <div class="text-base-content/60 mb-3 flex items-center gap-2 text-sm"><span class="icon-[tabler--paperclip] size-4"></span>{{ obj.original_filename|default:"hujjat" }}</div>
           {% if inline %}
-            {% if obj.file_ext == 'pdf' %}<iframe class="preview-frame" src="{% url 'activity_file' obj.pk %}"></iframe>
-            {% else %}<img class="preview-img" src="{% url 'activity_file' obj.pk %}" alt="Hujjat">{% endif %}
+            {% if obj.file_ext == 'pdf' %}<iframe class="rounded-box border-base-content/10 h-[70vh] w-full border" src="{% url 'activity_file' obj.pk %}" title="Hujjat"></iframe>
+            {% else %}<img class="rounded-box border-base-content/10 max-h-[70vh] max-w-full border" src="{% url 'activity_file' obj.pk %}" alt="Hujjat">{% endif %}
           {% else %}
-            <a class="btn btn-outline-primary" href="{% url 'activity_file' obj.pk %}"><i class="bi bi-file-earmark-arrow-down"></i> Faylni ochish ({{ obj.file_ext|upper }})</a>
+            <a class="btn btn-soft btn-primary" href="{% url 'activity_file' obj.pk %}"><span class="icon-[tabler--file-description] size-5"></span>Faylni ochish ({{ obj.file_ext|upper }})</a>
           {% endif %}
-        {% else %}<div class="text-muted">Hujjat ilova qilinmagan.</div>{% endif %}
+        {% else %}<div class="text-base-content/60">Hujjat ilova qilinmagan.</div>{% endif %}
       </div>
     </div>
   </div>

@@ -1,37 +1,40 @@
 {% extends "base.html" %}
 {% load kafedra %}
 {% block title %}Professor-o'qituvchilar{% endblock %}
+{% block crumbs %}Kafedra / Professor-o'qituvchilar{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-  <div class="page-title me-auto">Professor-o'qituvchilar</div>
-  {% if request.user.is_admin_role %}<a class="btn btn-primary btn-sm" href="{% url 'user_create' %}"><i class="bi bi-person-plus"></i> Qo'shish</a>{% endif %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">Professor-o'qituvchilar</h1>
+    <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili rejasi bo'yicha</p>
+  </div>
+  {% if request.user.is_admin_role %}<a class="btn btn-primary" href="{% url 'user_create' %}"><span class="icon-[tabler--user-plus] size-5"></span>Qo'shish</a>{% endif %}
 </div>
-<form class="card card-body mb-3 py-2" method="get">
-  <div class="row g-2 align-items-end">
-    <div class="col-md-5"><label class="form-label small mb-1">Qidirish</label><input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Familiya yoki ism"></div>
-    <div class="col-md-4"><label class="form-label small mb-1">Lavozim</label>
-      <select name="position" class="form-select form-select-sm"><option value="">Hammasi</option>{% for k,v in positions %}<option value="{{ k }}" {% if k == position %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
-    <div class="col-md-3"><button class="btn btn-sm btn-secondary w-100">Filtr</button></div>
+<form class="card mb-5" method="get">
+  <div class="card-body grid items-end gap-4 py-4 md:grid-cols-12">
+    <div class="md:col-span-5"><label class="label-text" for="f-q">Qidirish</label><input id="f-q" name="q" value="{{ q }}" class="input" placeholder="Familiya yoki ism"></div>
+    <div class="md:col-span-4"><label class="label-text" for="f-p">Lavozim</label>
+      <select id="f-p" name="position" class="select"><option value="">Hammasi</option>{% for k,v in positions %}<option value="{{ k }}" {% if k == position %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="md:col-span-3"><button class="btn btn-soft btn-primary btn-block"><span class="icon-[tabler--filter] size-4"></span>Filtr</button></div>
   </div>
 </form>
 <div class="card">
-<div class="table-responsive">
-<table class="table table-hover mb-0">
-  <thead><tr><th></th><th>F.I.Sh.</th><th>Lavozim</th><th>Ilmiy daraja / unvon</th>
-    <th class="text-center">O'quv</th><th class="text-center">Ilmiy</th><th class="text-center">Ma'naviy</th><th style="width:18%">Umumiy</th><th class="text-center">Kutilmoqda</th></tr></thead>
+<div class="overflow-x-auto">
+<table class="table">
+  <thead><tr><th>F.I.Sh.</th><th>Lavozim</th><th>Daraja / unvon</th>
+    <th class="text-center">O'quv</th><th class="text-center">Ilmiy</th><th class="text-center">Ma'naviy</th><th class="min-w-40">Umumiy</th><th class="text-center">Kutilmoqda</th></tr></thead>
   <tbody>
   {% for r in results %}{% with t=r.user %}
-    <tr>
-      <td style="width:48px">{% include "includes/avatar.html" with person=t %}</td>
-      <td><a class="text-decoration-none fw-semibold" href="{% url 'teacher_detail' t.pk %}">{{ t.full_name }}</a>
-        <div class="small text-muted">{{ t.get_role_display }}{% if t.phone %} · {{ t.phone }}{% endif %}</div></td>
-      <td class="small">{{ t.get_position_display|default:"—" }}</td>
-      <td class="small">{{ t.get_academic_degree_display|default:"" }}{% if t.academic_title %}{% if t.academic_degree %}, {% endif %}{{ t.get_academic_title_display }}{% endif %}{% if not t.academic_degree and not t.academic_title %}—{% endif %}</td>
-      {% for g in r.groups %}<td class="text-center">{% if g.percent is not None %}<span class="badge text-bg-{{ g.percent|pct_color }}">{{ g.percent }}%</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>{% endfor %}
-      <td>{% if r.overall is not None %}<div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1"><div class="progress-bar bg-{{ r.overall|pct_color }}" style="width:{{ r.overall }}%"></div></div><span class="small">{{ r.overall }}%</span></div>{% else %}—{% endif %}</td>
-      <td class="text-center">{% if r.pending_total %}<span class="badge text-bg-warning">{{ r.pending_total }}</span>{% else %}—{% endif %}</td>
+    <tr class="row-hover">
+      <td><a class="flex items-center gap-3" href="{% url 'teacher_detail' t.pk %}">{% include "includes/avatar.html" with person=t %}
+        <span><span class="link-hover block font-medium">{{ t.full_name }}</span><span class="text-base-content/60 block text-xs">{{ t.get_role_display }}{% if t.phone %} · {{ t.phone }}{% endif %}</span></span></a></td>
+      <td class="text-sm">{{ t.get_position_display|default:"—" }}</td>
+      <td class="text-sm">{{ t.get_academic_degree_display|default:"" }}{% if t.academic_title %}{% if t.academic_degree %}, {% endif %}{{ t.get_academic_title_display }}{% endif %}{% if not t.academic_degree and not t.academic_title %}<span class="text-base-content/40">—</span>{% endif %}</td>
+      {% for g in r.groups %}<td class="text-center">{% if g.percent is not None %}<span class="badge badge-soft badge-{{ g.percent|pct_color }} badge-sm">{{ g.percent }}%</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>{% endfor %}
+      <td>{% include "includes/progress_bar.html" with pct=r.overall empty="—" %}</td>
+      <td class="text-center">{% if r.pending_total %}<span class="badge badge-soft badge-warning badge-sm">{{ r.pending_total }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
     </tr>
-  {% endwith %}{% empty %}<tr><td colspan="9" class="text-center text-muted py-4">Topilmadi.</td></tr>{% endfor %}
+  {% endwith %}{% empty %}<tr><td colspan="8" class="text-base-content/60 py-10 text-center">Topilmadi.</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>
