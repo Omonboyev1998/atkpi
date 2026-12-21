@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Davriy hisobot{% endblock %}
+{% block crumbs %}Kafedra / Davriy hisobot{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Davriy hisobot (dekanatga)</h1>
+  <p class="text-base-content/60 mt-1">Tanlangan davrdagi tasdiqlangan ishlar, o'qituvchilar kesimi, topshiriqlar ijrosi va sizning xulosangiz — imzo uchun tayyor PDF.</p>
+</div>
+<div class="grid gap-6 lg:grid-cols-12">
+  <form method="post" class="card h-fit lg:col-span-7">{% csrf_token %}
+    <div class="card-body space-y-4">
+      <div class="flex flex-wrap gap-2">
+        <span class="text-base-content/60 self-center text-sm">Tez tanlash:</span>
+        {% for label, a, b in presets %}<button type="button" class="btn btn-soft btn-xs preset" data-a="{{ a|date:'Y-m-d' }}" data-b="{{ b|date:'Y-m-d' }}" data-l="{{ label }}">{{ label }}</button>{% endfor %}
+      </div>
+      {% if form.non_field_errors %}<div class="alert alert-soft alert-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% include "includes/field.html" with field=form.title %}
+      <div class="grid gap-4 md:grid-cols-2">
+        {% include "includes/field.html" with field=form.start_date %}
+        {% include "includes/field.html" with field=form.end_date %}
+      </div>
+      {% include "includes/field.html" with field=form.conclusion %}
+      <button class="btn btn-primary"><span class="icon-[tabler--file-type-pdf] size-5"></span>Hisobotni tuzish</button>
+    </div>
+  </form>
+  <div class="card h-fit lg:col-span-5">
+    <div class="card-header"><h2 class="card-title">Tuzilgan hisobotlar</h2></div>
+    <div class="card-body pt-0">
+      <ul class="divide-base-content/10 divide-y">
+        {% for r in items %}
+        <li class="flex items-center gap-2 py-3">
+          <div class="min-w-0 grow"><div class="truncate font-medium">{{ r.title }}</div>
+            <div class="text-base-content/60 text-xs">{{ r.start_date|date:"d.m.Y" }} – {{ r.end_date|date:"d.m.Y" }} · {{ r.created_at|date:"d.m.Y" }}</div></div>
+          <a class="btn btn-soft btn-error btn-sm" href="{% url 'periodic_report_pdf' r.pk %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF</a>
+          <form method="post" action="{% url 'periodic_report_delete' r.pk %}" onsubmit="return confirm('Hisobot o\'chirilsinmi?')">{% csrf_token %}<button class="btn btn-text btn-circle btn-sm" aria-label="O'chirish"><span class="icon-[tabler--trash] size-4"></span></button></form>
+        </li>
+        {% empty %}<li class="text-base-content/60 py-6 text-center text-sm">Hali hisobot tuzilmagan.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.preset').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.getElementById('id_start_date').value = b.dataset.a;
+    document.getElementById('id_end_date').value = b.dataset.b;
+    var t = document.getElementById('id_title');
+    t.value = '{{ selected_year.name }} o\'quv yili: ' + b.dataset.l.toLowerCase() + ' hisoboti';
+  });
+});
+{% if open %}window.open('{% url "periodic_report_pdf" open %}', '_blank');{% endif %}
+</script>
+{% endblock %}

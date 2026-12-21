@@ -37,6 +37,7 @@
   <button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-acts" data-tab="#t-acts" aria-controls="t-acts" role="tab" aria-selected="false">Ishlar <span class="badge badge-sm ms-1">{{ counts.total }}</span></button>
   <button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-info" data-tab="#t-info" aria-controls="t-info" role="tab" aria-selected="false">Shaxsiy ma'lumotlar</button>
   <button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-docs" data-tab="#t-docs" aria-controls="t-docs" role="tab" aria-selected="false">Hujjatlar</button>
+  {% if note_form or notes %}<button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-notes" data-tab="#t-notes" aria-controls="t-notes" role="tab" aria-selected="false">Mudir izohlari <span class="badge badge-sm ms-1">{{ notes|length }}</span></button>{% endif %}
 </nav>
 
 <div id="t-plan" role="tabpanel" aria-labelledby="tab-plan">
@@ -95,4 +96,38 @@
 <div id="t-docs" class="hidden" role="tabpanel" aria-labelledby="tab-docs">
   {% include "accounts/_documents_sections.html" %}
 </div>
+
+{% if note_form or notes %}
+<div id="t-notes" class="hidden" role="tabpanel" aria-labelledby="tab-notes">
+  <div class="grid gap-6 lg:grid-cols-12">
+    <div class="{% if note_form %}lg:col-span-7{% else %}lg:col-span-12{% endif %} space-y-3">
+      {% for n in notes %}
+      <div class="card"><div class="card-body flex-row items-start gap-3 py-4">
+        <span class="{% if n.kind == 'warning' %}bg-warning/10 text-warning{% elif n.kind == 'praise' %}bg-success/10 text-success{% else %}bg-info/10 text-info{% endif %} flex size-9 shrink-0 items-center justify-center rounded-full">
+          <span class="{% if n.kind == 'warning' %}icon-[tabler--alert-triangle]{% elif n.kind == 'praise' %}icon-[tabler--heart-handshake]{% else %}icon-[tabler--bulb]{% endif %} size-5"></span></span>
+        <div class="grow">
+          <div class="text-sm"><span class="font-semibold">{{ n.get_kind_display }}</span> · {{ n.author.short_name|default:"—" }} <span class="text-base-content/50">· {{ n.created_at|date:"d.m.Y" }}</span>
+            {% if not n.visible_to_teacher %}<span class="badge badge-soft badge-xs ms-1"><span class="icon-[tabler--lock] size-3"></span>ichki qayd</span>{% endif %}</div>
+          <div class="mt-1">{{ n.text|linebreaksbr }}</div>
+        </div>
+        {% if request.user.pk == n.author_id or request.user.is_admin_role %}
+        <form method="post" action="{% url 'note_delete' n.pk %}" onsubmit="return confirm('Izoh o\'chirilsinmi?')">{% csrf_token %}<button class="btn btn-text btn-circle btn-sm" aria-label="O'chirish"><span class="icon-[tabler--trash] size-4"></span></button></form>
+        {% endif %}
+      </div></div>
+      {% empty %}<p class="text-base-content/60 text-sm">Hali izohlar yo'q.</p>{% endfor %}
+    </div>
+    {% if note_form %}
+    <form method="post" action="{% url 'note_add' teacher.pk %}" class="card h-fit lg:col-span-5">{% csrf_token %}
+      <div class="card-header"><h2 class="card-title">Yangi izoh</h2></div>
+      <div class="card-body space-y-4 pt-0">
+        {% include "includes/field.html" with field=note_form.kind %}
+        {% include "includes/field.html" with field=note_form.text %}
+        {% include "includes/field.html" with field=note_form.visible_to_teacher %}
+        <button class="btn btn-primary btn-sm"><span class="icon-[tabler--message-2] size-4"></span>Saqlash</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 {% endblock %}

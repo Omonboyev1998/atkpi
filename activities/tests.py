@@ -725,3 +725,84 @@ class TaskTests(TestCase):
         self.assertEqual(self.client.get(reverse("dashboard")).context["active_task_count"], 1)
         self.assertEqual(self.client.get(reverse("task_list")).status_code, 403)
         call_command("send_reminders", "--dry-run", verbosity=0)
+
+
+class EvaluationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.a = User.objects.create_user("a", password="x", role=Role.PO, position=Position.ASSISTENT,
+                                         first_name="Ali", last_name="Valiyev")
+        cls.b = User.objects.create_user("b", password="x", role=Role.PO, position=Position.ASSISTENT,
+                                         first_name="Bobur", last_name="Karimov")
+        cls.cat = Category.objects.get(code="IL01")
+        cls.cat.points = Decimal("10")
+        cls.cat.save()
+        y1 = cls.year.start_date.year
+        def act(user, d, q="1", co=()):
+            x = Activity.objects.create(user=user, year=cls.year, category=cls.cat, title="Maqola & <tadqiqot>",
+                                        date=d, quantity=Decimal(q), status=Status.APPROVED)
+            x.co_users.set(co)
+            return x
+        act(cls.a, date(y1, 11, 10), "2")             # 1-semestr: 20 ball
+        act(cls.a, date(y1 + 1, 3, 5), "1", [cls.b])  # 2-semestr: 10 ball, b ham oladi
+        Activity.objects.create(user=cls.b, year=cls.year, category=cls.cat, title="Kutilmoqda",
+                                date=date(y1, 12, 1), quantity=5, status=Status.PENDING)
+
+    def test_points_seeded(self):
+        self.assertTrue(Category.objects.exclude(points=1).exists())
+
+    def test_kpi_and_rating(self):
+        from .services import kpi_scores, rating
+        s = kpi_scores(self.year, [self.a, self.b])
+        self.assertEqual(s[self.a.pk], Decimal("30"))
+        self.assertEqual(s[self.b.pk], Decimal("10"))
+        rows, _ = rating(self.year)
+        top = rows[0]
+        self.assertEqual(top["user"], self.a)
+        self.assertEqual((top["sem1"], top["sem2"]), (Decimal("20"), Decimal("10")))
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("rating"))
+        self.assertContains(r, "Valiyev")
+        self.client.force_login(self.a)
+        self.assertNotEqual(self.client.get(reverse("rating")).status_code, 200)
+
+    def test_periodic_report_pdf(self):
+        from .models import PeriodicReport
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("periodic_report_list"))
+        self.assertContains(r, "1-semestr")
+        r = self.client.post(reverse("periodic_report_list"), {
+            "title": "Noyabr & dekabr", "start_date": f"{self.year.start_date.year}-11-01",
+            "end_date": f"{self.year.start_date.year}-12-31", "conclusion": "Ishlar <yaxshi>.\nDavom etamiz."})
+        self.assertEqual(r.status_code, 302)
+        rep = PeriodicReport.objects.get()
+        r = self.client.get(reverse("periodic_report_pdf", args=[rep.pk]))
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        bad = self.client.post(reverse("periodic_report_list"), {
+            "title": "x", "start_date": "2026-12-31", "end_date": "2026-01-01"})
+        self.assertEqual(bad.status_code, 200)
+        self.assertEqual(PeriodicReport.objects.count(), 1)
+
+    def test_teacher_notes(self):
+        from .models import Notification, TeacherNote
+        self.client.force_login(self.mudir)
+        url = reverse("note_add", args=[self.a.pk])
+        self.client.post(url, {"kind": "warning", "text": "Ilmiy reja orqada", "visible_to_teacher": "on"})
+        self.client.post(url, {"kind": "advice", "text": "Ichki qayd matni"})
+        self.assertEqual(TeacherNote.objects.count(), 2)
+        self.assertEqual(Notification.objects.filter(user=self.a).count(), 1)
+        self.client.force_login(self.a)
+        r = self.client.get(reverse("teacher_detail", args=[self.a.pk]))
+        self.assertContains(r, "Ilmiy reja orqada")
+        self.assertNotContains(r, "Ichki qayd matni")
+        self.assertEqual(self.client.post(url, {"kind": "praise", "text": "o'zimga"}).status_code, 403)
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("teacher_detail", args=[self.a.pk]))
+        self.assertContains(r, "Ichki qayd matni")
+        note = TeacherNote.objects.get(text="Ichki qayd matni")
+        self.client.post(reverse("note_delete", args=[note.pk]))
+        self.assertEqual(TeacherNote.objects.count(), 1)

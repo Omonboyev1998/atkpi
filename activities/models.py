@@ -65,6 +65,8 @@ class Category(models.Model):
     order = models.PositiveSmallIntegerField("Tartib", default=0)
     hint = models.TextField("Qanday hujjat yuklanadi", blank=True)
     file_required = models.BooleanField("Hujjat yuklash majburiy", default=True)
+    points = models.DecimalField("KPI ball (1 birlik uchun)", max_digits=6, decimal_places=2, default=1,
+                                 help_text="Reytingda: ball × tasdiqlangan miqdor")
     checklist = models.TextField("Tekshiruv ro'yxati", blank=True,
                                  help_text="Tasdiqlashdan oldin mudir belgilaydigan bandlar — har qatorda bittadan")
     is_active = models.BooleanField("Faol", default=True)
@@ -356,3 +358,49 @@ class TaskAssignment(models.Model):
         from datetime import date
 
         return (self.task.deadline - date.today()).days
+
+
+class PeriodicReport(models.Model):
+    """Dekanatga topshiriladigan davriy hisobot (mudir xulosasi bilan). PDF har safar yangidan tuziladi."""
+
+    year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name="periodic_reports")
+    title = models.CharField("Nomi", max_length=200)
+    start_date = models.DateField("Davr boshi")
+    end_date = models.DateField("Davr oxiri")
+    conclusion = models.TextField("Mudir xulosasi va takliflari", blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Davriy hisobot"
+        verbose_name_plural = "Davriy hisobotlar"
+
+    def __str__(self):
+        return self.title
+
+
+class TeacherNote(models.Model):
+    """Mudirning o'qituvchiga izohi: tavsiya, ogohlantirish yoki minnatdorchilik."""
+
+    class Kind(models.TextChoices):
+        ADVICE = "advice", "Tavsiya"
+        WARNING = "warning", "Ogohlantirish"
+        PRAISE = "praise", "Minnatdorchilik"
+
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notes_received")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                               related_name="notes_written")
+    kind = models.CharField("Turi", max_length=10, choices=Kind.choices, default=Kind.ADVICE)
+    text = models.TextField("Izoh")
+    visible_to_teacher = models.BooleanField("O'qituvchiga ko'rinadi", default=True,
+                                             help_text="O'chirilsa — faqat mudir va administrator uchun ichki qayd")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Mudir izohi"
+        verbose_name_plural = "Mudir izohlari"
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.text[:40]}"

@@ -372,6 +372,9 @@ def teacher_detail(request, pk):
         "activities": acts[:50], "counts": counts, "is_self": request.user.pk == teacher.pk,
     }
     ctx.update(document_sections(request.user, teacher))
+    from .evaluation import TeacherNoteForm, notes_for
+    ctx["notes"] = notes_for(request.user, teacher)
+    ctx["note_form"] = TeacherNoteForm() if request.user.can_review and request.user.pk != teacher.pk else None
     return render(request, "activities/teacher_detail.html", ctx)
 
 

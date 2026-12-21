@@ -7,7 +7,7 @@ Har bir o'qituvchi va faoliyat turi uchun reja quyidagi tartibda aniqlanadi:
   3. ikkalasi ham bo'lmasa — reja yo'q.
 """
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -241,3 +241,58 @@ def group_comparison(results, user=None):
         series.append({"key": "me", "label": "Men", "data": mine})
     series.append({"key": "avg", "label": "Kafedra o'rtachasi", "data": avg})
     return {"labels": labels, "series": series}
+
+
+# --------------------------------------------------------------------------- KPI ball va reyting
+
+def kpi_scores(year, users, start=None, end=None):
+    """{user_id: ball} — tasdiqlangan ishlar (muallif va hammuallif) bo'yicha: miqdor × faoliyat turi bali."""
+    from django.db.models import DecimalField, ExpressionWrapper
+
+    scores = defaultdict(Decimal)
+    if not year:
+        return scores
+    own = Activity.objects.filter(year=year, status=Status.APPROVED, user__in=users)
+    co = Activity.co_users.through.objects.filter(activity__year=year, activity__status=Status.APPROVED,
+                                                  user__in=users).exclude(activity__user_id=F("user_id"))
+    if start:
+        own, co = own.filter(date__gte=start), co.filter(activity__date__gte=start)
+    if end:
+        own, co = own.filter(date__lte=end), co.filter(activity__date__lte=end)
+    expr = ExpressionWrapper(F("quantity") * F("category__points"), output_field=DecimalField(max_digits=12, decimal_places=2))
+    for r in own.values("user").annotate(s=Sum(expr)):
+        scores[r["user"]] += r["s"] or 0
+    expr_co = ExpressionWrapper(F("activity__quantity") * F("activity__category__points"),
+                                output_field=DecimalField(max_digits=12, decimal_places=2))
+    for r in co.values("user").annotate(s=Sum(expr_co)):
+        scores[r["user"]] += r["s"] or 0
+    return scores
+
+
+def semester_bounds(year):
+    """(1-semestr: boshi–31-yanvar, 2-semestr: 1-fevral–oxiri)"""
+    split = date(year.end_date.year, 2, 1)
+    return (year.start_date, split - timedelta(days=1)), (split, year.end_date)
+
+
+def rating(year):
+    users = list(teachers_queryset())
+    _, results = kafedra_progress(year, users)
+    by_user = {r["user"].pk: r for r in results}
+    (s1a, s1b), (s2a, s2b) = semester_bounds(year)
+    total = kpi_scores(year, users)
+    sem1 = kpi_scores(year, users, s1a, s1b)
+    sem2 = kpi_scores(year, users, s2a, s2b)
+    prev = AcademicYear.objects.filter(end_date__lt=year.start_date).order_by("-end_date").first()
+    prev_scores = kpi_scores(prev, users) if prev else {}
+    rows = []
+    for u in users:
+        rows.append({"user": u, "score": total.get(u.pk, Decimal(0)), "sem1": sem1.get(u.pk, Decimal(0)),
+                     "sem2": sem2.get(u.pk, Decimal(0)), "prev": prev_scores.get(u.pk) if prev else None,
+                     "overall": by_user[u.pk]["overall"]})
+    rows.sort(key=lambda r: (-r["score"], -(r["overall"] or 0), r["user"].last_name))
+    top = rows[0]["score"] if rows and rows[0]["score"] else Decimal(1)
+    for i, r in enumerate(rows, start=1):
+        r["rank"] = i
+        r["bar"] = round(r["score"] * 100 / top) if top else 0
+    return rows, prev

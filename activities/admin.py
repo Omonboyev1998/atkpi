@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AcademicYear, Activity, ActivityLog, Category, Checkpoint, IndividualNorm, Notification, PlanNorm, Task, TaskAssignment
+from .models import AcademicYear, Activity, ActivityLog, Category, Checkpoint, IndividualNorm, Notification, PeriodicReport, PlanNorm, Task, TaskAssignment, TeacherNote
 
 
 @admin.register(AcademicYear)
@@ -11,9 +11,9 @@ class AcademicYearAdmin(admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("code", "short_name", "group", "unit", "file_required", "is_active", "order")
+    list_display = ("code", "short_name", "group", "unit", "points", "file_required", "is_active", "order")
     list_filter = ("group", "is_active")
-    list_editable = ("order", "is_active", "file_required")
+    list_editable = ("order", "is_active", "file_required", "points")
     search_fields = ("short_name", "name")
 
 
@@ -77,3 +77,14 @@ class TaskAdmin(admin.ModelAdmin):
     list_display = ("title", "year", "deadline", "category", "created_by")
     list_filter = ("year",)
     inlines = [TaskAssignmentInline]
+
+
+@admin.register(PeriodicReport)
+class PeriodicReportAdmin(admin.ModelAdmin):
+    list_display = ("title", "start_date", "end_date", "created_by", "created_at")
+
+
+@admin.register(TeacherNote)
+class TeacherNoteAdmin(admin.ModelAdmin):
+    list_display = ("teacher", "kind", "author", "visible_to_teacher", "created_at")
+    list_filter = ("kind", "visible_to_teacher")

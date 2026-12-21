@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import control, notify, tasks, views
+from . import control, evaluation, notify, tasks, views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -26,6 +26,12 @@ urlpatterns = [
     path("topshiriqlar/ijro/<int:pk>/baholash/", tasks.assignment_review, name="assignment_review"),
     path("topshiriqlarim/", tasks.my_tasks, name="my_tasks"),
     path("topshiriqlarim/<int:pk>/", tasks.assignment_action, name="assignment_action"),
+    path("reyting/", evaluation.rating_view, name="rating"),
+    path("hisobot/davriy/", evaluation.periodic_reports, name="periodic_report_list"),
+    path("hisobot/davriy/<int:pk>/pdf/", evaluation.periodic_report_pdf, name="periodic_report_pdf"),
+    path("hisobot/davriy/<int:pk>/ochirish/", evaluation.periodic_report_delete, name="periodic_report_delete"),
+    path("oqituvchilar/<int:pk>/izoh/", evaluation.note_add, name="note_add"),
+    path("izohlar/<int:pk>/ochirish/", evaluation.note_delete, name="note_delete"),
     path("bildirishnomalar/", notify.notification_list, name="notifications"),
     path("bildirishnomalar/<int:pk>/", notify.notification_open, name="notification_open"),
     path("bildirishnomalar/oqildi/", notify.notification_read_all, name="notifications_read_all"),

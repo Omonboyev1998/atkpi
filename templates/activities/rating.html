@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load kafedra %}
+{% block title %}Reyting{% endblock %}
+{% block crumbs %}Kafedra / Reyting{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">O'qituvchilar reytingi (KPI)</h1>
+    <p class="text-base-content/60 mt-1">{{ year.name }} · ball = tasdiqlangan ish miqdori × faoliyat turi bali (hammualliflik ham hisobga olinadi).
+      {% if request.user.is_admin_role %}Ballarni <a class="link" href="{% url 'admin:activities_category_changelist' %}">boshqaruv panelida</a> o'zgartirish mumkin.{% endif %}</p>
+  </div>
+</div>
+<div class="card"><div class="overflow-x-auto">
+<table class="table">
+  <thead><tr><th class="w-12">O'rin</th><th>O'qituvchi</th><th class="min-w-56">Ball</th><th class="text-center">1-semestr</th><th class="text-center">2-semestr</th>{% if prev %}<th class="text-center">{{ prev.name }}</th>{% endif %}<th class="text-center">Reja</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row-hover">
+      <td class="text-center">{% if r.rank == 1 and r.score %}<span class="icon-[tabler--medal] size-6 text-yellow-500" title="1-o'rin"></span>{% elif r.rank == 2 and r.score %}<span class="icon-[tabler--medal] size-6 text-slate-400" title="2-o'rin"></span>{% elif r.rank == 3 and r.score %}<span class="icon-[tabler--medal] size-6 text-amber-700" title="3-o'rin"></span>{% else %}<span class="text-base-content/60 font-medium">{{ r.rank }}</span>{% endif %}</td>
+      <td><a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.full_name }}</a><div class="text-base-content/50 text-xs">{{ r.user.get_position_display }}</div></td>
+      <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar progress-primary" style="width: {{ r.bar }}%"></div></div><span class="w-12 text-end font-semibold tabular-nums">{{ r.score|num|default:"0" }}</span></div></td>
+      <td class="text-center tabular-nums">{{ r.sem1|num|default:"0" }}</td>
+      <td class="text-center tabular-nums">{{ r.sem2|num|default:"0" }}</td>
+      {% if prev %}<td class="text-center tabular-nums">{% if r.prev is not None %}{{ r.prev|num|default:"0" }}{% else %}—{% endif %}</td>{% endif %}
+      <td class="text-center">{% if r.overall is not None %}<span class="badge badge-soft badge-{{ r.overall|pct_color }} badge-sm">{{ r.overall }}%</span>{% else %}—{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="text-base-content/60 py-10 text-center">O'qituvchilar yo'q.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

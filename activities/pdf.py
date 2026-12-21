@@ -1,5 +1,7 @@
 """Rasmiy PDF hisobotlar (ReportLab). O'zbek harflari (oʻ, gʻ) uchun DejaVu shrifti ishlatiladi."""
+from datetime import date
 from io import BytesIO
+from xml.sax.saxutils import escape as _esc
 from pathlib import Path
 
 from django.conf import settings
@@ -78,7 +80,7 @@ def _header(st, title):
     out = []
     org = " · ".join(x for x in [settings.ORG_NAME, settings.KAFEDRA_NAME] if x)
     if org:
-        out.append(Paragraph(org, st["org"]))
+        out.append(Paragraph(_esc(org), st["org"]))
     out.append(Paragraph(title, st["title"]))
     return out
 
@@ -94,7 +96,7 @@ def _footer(canvas, doc):
 
 
 def _signatures(st, lines):
-    rows = [[Paragraph(label, st["base"]), "_______________________", Paragraph(name, st["base"])]
+    rows = [[Paragraph(label, st["base"]), "_______________________", Paragraph(_esc(name), st["base"])]
             for label, name in lines]
     rows.append([Paragraph("Sana:", st["base"]), "«____» ______________ 20___ y.", ""])
     t = Table(rows, colWidths=[45 * mm, 60 * mm, 70 * mm])
@@ -131,9 +133,9 @@ def teacher_pdf(teacher, year, progress, activities):
     degree = ", ".join(x for x in [teacher.get_academic_degree_display() if teacher.academic_degree else "",
                                    teacher.get_academic_title_display() if teacher.academic_title else ""] if x)
     info = [
-        ["F.I.Sh.:", teacher.full_name, "Umumiy bajarilish:", _pct(progress["overall"])],
+        ["F.I.Sh.:", _esc(teacher.full_name), "Umumiy bajarilish:", _pct(progress["overall"])],
         ["Lavozimi:", teacher.get_position_display() or "—", "Stavka:", fmt_num(teacher.rate)],
-        ["Ilmiy daraja / unvon:", degree or "—", "O'quv yili:", str(year or "—")],
+        ["Ilmiy daraja / unvon:", _esc(degree or "—"), "O'quv yili:", str(year or "—")],
     ]
     info = [[Paragraph(a, st["cellb"]), Paragraph(b, st["cell"]), Paragraph(c, st["cellb"]), Paragraph(d, st["cell"])]
             for a, b, c, d in info]
@@ -150,8 +152,8 @@ def teacher_pdf(teacher, year, progress, activities):
         data.append([Paragraph(f"{g.label} — {_pct(g.percent)}", st["cellb"]), "", "", "", "", ""])
         for r in g.rows:
             n += 1
-            data.append([str(n), Paragraph(r.category.name, st["cell"]), Paragraph(r.category.unit, st["cell"]),
-                         Paragraph(r.plan_display or "—", st["cell"]), fmt_num(r.done) if r.done else "0",
+            data.append([str(n), Paragraph(_esc(r.category.name), st["cell"]), Paragraph(_esc(r.category.unit), st["cell"]),
+                         Paragraph(_esc(r.plan_display or "—"), st["cell"]), fmt_num(r.done) if r.done else "0",
                          _pct(r.percent)])
     story.append(_table(data, [9 * mm, 98 * mm, 18 * mm, 26 * mm, 18 * mm, 11 * mm], group_rows=group_idx,
                         align_center_from=2))
@@ -161,9 +163,9 @@ def teacher_pdf(teacher, year, progress, activities):
     if approved:
         data = [[Paragraph(h, st["cellb"]) for h in ["№", "Sana", "Faoliyat turi", "Nomi / mavzusi", "Joyi", "Miqdor"]]]
         for i, a in enumerate(approved, start=1):
-            title = a.title + (" <i>(hammuallif)</i>" if a.user_id != teacher.pk else "")
-            data.append([str(i), a.date.strftime("%d.%m.%Y"), Paragraph(a.category.short_name, st["cell"]),
-                         Paragraph(title, st["cell"]), Paragraph(a.source or "—", st["cell"]), fmt_num(a.quantity)])
+            title = _esc(a.title) + (" <i>(hammuallif)</i>" if a.user_id != teacher.pk else "")
+            data.append([str(i), a.date.strftime("%d.%m.%Y"), Paragraph(_esc(a.category.short_name), st["cell"]),
+                         Paragraph(title, st["cell"]), Paragraph(_esc(a.source or "—"), st["cell"]), fmt_num(a.quantity)])
         story.append(_table(data, [9 * mm, 18 * mm, 36 * mm, 66 * mm, 34 * mm, 17 * mm]))
     else:
         story.append(Paragraph("Tasdiqlangan ishlar yo'q.", st["base"]))
@@ -191,7 +193,7 @@ def kafedra_pdf(year, cats, results):
     for i, r in enumerate(results, start=1):
         u = r["user"]
         by_code = {g.code: g.percent for g in r["groups"]}
-        data.append([str(i), Paragraph(u.full_name, st["cell"]), Paragraph(u.get_position_display() or "—", st["cell"]),
+        data.append([str(i), Paragraph(_esc(u.full_name), st["cell"]), Paragraph(u.get_position_display() or "—", st["cell"]),
                      fmt_num(u.rate), *[_pct(by_code.get(code)) for code, _ in Group.choices],
                      _pct(r["overall"]), str(r["approved"])])
         if r["overall"] is not None:
@@ -229,7 +231,7 @@ def kafedra_pdf(year, cats, results):
                     with_plan += 1
                     fulfilled += 1 if row.done >= row.plan else 0
             pct = f"{min(100, round(done_sum * 100 / plan_sum))}%" if plan_sum else "—"
-            data.append([str(n), Paragraph(c.name, st["cell"]), Paragraph(c.unit, st["cell"]),
+            data.append([str(n), Paragraph(_esc(c.name), st["cell"]), Paragraph(_esc(c.unit), st["cell"]),
                          fmt_num(plan_sum) if plan_sum else "—", fmt_num(done_sum) if done_sum else "0", pct,
                          f"{fulfilled} / {with_plan}" if with_plan else "—"])
     story.append(_table(data, [9 * mm, 132 * mm, 20 * mm, 22 * mm, 26 * mm, 22 * mm, 30 * mm],
@@ -237,7 +239,82 @@ def kafedra_pdf(year, cats, results):
     if year and year.notes:
         story.append(Spacer(1, 3 * mm))
         for line in year.notes.splitlines():
-            story.append(Paragraph(line, st["small"]))
+            story.append(Paragraph(_esc(line), st["small"]))
     story.append(_signatures(st, [("Kafedra mudiri:", _mudir_name())]))
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
     return _response(buf, f"kafedra_hisobot_{year or ''}.pdf")
+
+
+# --------------------------------------------------------------------------- davriy hisobot
+
+def periodic_pdf(rep):
+    """Dekanatga: davr ichida tasdiqlangan ishlar, o'qituvchilar kesimi, topshiriqlar, mudir xulosasi."""
+    from django.db.models import Count, Q
+
+    from .control import annotate_status
+    from .models import Activity, TaskAssignment
+    from .services import activities_for, kafedra_progress, kpi_scores, teachers_queryset
+
+    st = _styles()
+    rep.refresh_from_db()
+    year, a, b = rep.year, rep.start_date, rep.end_date
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=14 * mm, rightMargin=14 * mm,
+                            topMargin=12 * mm, bottomMargin=16 * mm, title=rep.title, author=settings.SITE_TITLE)
+    story = _header(st, f"{_esc(rep.title)}<br/><font size=10>({a:%d.%m.%Y} – {b:%d.%m.%Y})</font>")
+
+    users = list(teachers_queryset())
+    period = Activity.objects.filter(year=year, status=Status.APPROVED, date__gte=a, date__lte=b)
+    by_group = dict(period.values_list("category__group").annotate(c=Count("id")))
+    tasks = TaskAssignment.objects.filter(task__year=year, task__deadline__gte=a, task__deadline__lte=b)
+    t_total = tasks.count()
+    t_done = tasks.filter(state="done").count()
+    t_over = tasks.exclude(state="done").filter(task__deadline__lt=date.today()).count()
+
+    story.append(Paragraph("1. Umumiy ko'rsatkichlar", st["h2"]))
+    summary = [[Paragraph(h, st["cellb"]) for h in ["Ko'rsatkich", "Qiymat"]]]
+    summary.append(["Davr ichida tasdiqlangan ishlar", str(period.count())])
+    for code, label in Group.choices:
+        summary.append([f"  shundan: {label.lower()}", str(by_group.get(code, 0))])
+    summary.append(["Muddati shu davrga to'g'ri kelgan topshiriqlar (ijrochi bo'yicha)",
+                    f"{t_total} ta, bajarilgan {t_done}, muddati o'tgan {t_over}"])
+    story.append(_table(summary, [150 * mm, 90 * mm]))
+
+    story.append(Paragraph("2. Professor-o'qituvchilar kesimida", st["h2"]))
+    _, results = kafedra_progress(year, users)
+    annotate_status(results, year)
+    scores = kpi_scores(year, users, a, b)
+    status_label = {"ok": "me'yorda", "risk": "xavf ostida", "behind": "orqada", None: "—"}
+    head = ["№", "F.I.Sh.", "Lavozim", *[{"oquv": "O'quv", "ilmiy": "Ilmiy", "manaviy": "Ma'naviy"}.get(code, label) for code, label in Group.choices],
+            "KPI ball (davr)", "Yillik reja", "Holat"]
+    data = [[Paragraph(h, st["cellb"]) for h in head]]
+    for i, r in enumerate(results, start=1):
+        u = r["user"]
+        own = activities_for(u, year).filter(status=Status.APPROVED, date__gte=a, date__lte=b)
+        counts = dict(own.values_list("category__group").annotate(c=Count("id", distinct=True)))
+        data.append([str(i), Paragraph(_esc(u.full_name), st["cell"]), Paragraph(u.get_position_display() or "—", st["cell"]),
+                     *[str(counts.get(code, 0)) for code, _ in Group.choices],
+                     fmt_num(scores.get(u.pk, 0)) or "0", _pct(r["overall"]), status_label[r["status"]]])
+    story.append(_table(data, [9 * mm, 58 * mm, 30 * mm, 24 * mm, 20 * mm, 30 * mm, 26 * mm, 22 * mm, 24 * mm],
+                        align_center_from=3))
+
+    works = list(period.select_related("user", "category").order_by("date")[:80])
+    story.append(Paragraph(f"3. Tasdiqlangan ishlar ro'yxati ({period.count()} ta"
+                           + (", dastlabki 80 tasi" if period.count() > 80 else "") + ")", st["h2"]))
+    if works:
+        data = [[Paragraph(h, st["cellb"]) for h in ["№", "Sana", "O'qituvchi", "Faoliyat turi", "Nomi / mavzusi"]]]
+        for i, w in enumerate(works, start=1):
+            data.append([str(i), w.date.strftime("%d.%m.%Y"), Paragraph(_esc(w.user.short_name), st["cell"]),
+                         Paragraph(_esc(w.category.short_name), st["cell"]), Paragraph(_esc(w.title), st["cell"])])
+        story.append(_table(data, [9 * mm, 20 * mm, 36 * mm, 60 * mm, 144 * mm]))
+    else:
+        story.append(Paragraph("Bu davrda tasdiqlangan ishlar yo'q.", st["base"]))
+
+    if rep.conclusion.strip():
+        story.append(Paragraph("4. Kafedra mudirining xulosasi va takliflari", st["h2"]))
+        for para in rep.conclusion.strip().split("\n"):
+            if para.strip():
+                story.append(Paragraph(_esc(para.strip()), st["base"]))
+    story.append(_signatures(st, [("Kafedra mudiri:", _mudir_name())]))
+    doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
+    return _response(buf, f"davriy_hisobot_{a:%Y%m%d}_{b:%Y%m%d}.pdf")

@@ -124,3 +124,12 @@ CHECKLISTS = {
     "MM07": ["Post yoki maqola havolasi ochiladi", "Tadbir o'qituvchi tashabbusi bilan o'tkazilgan"],
     "MM08": ["Maqola yoki tezis chop etilgan", "Mavzu talabga mos"],
 }
+
+
+# KPI ballari (1 birlik uchun). Kafedra o'z tartibiga qarab administrator panelida o'zgartiradi.
+POINTS = {
+    "OQ01": 10, "OQ02": 6,
+    "IL01": 10, "IL02": 4, "IL03": 2, "IL04": 8, "IL05": 3, "IL06": 1, "IL07": 10, "IL08": 3, "IL09": 2,
+    "IL10": 8, "IL11": 0.5, "IL12": 3, "IL13": 4,
+    "MM01": 1, "MM02": 1, "MM03": 1, "MM04": 1, "MM05": 1, "MM06": 1, "MM07": 0.5, "MM08": 2, "MM09": 1, "MM10": 1,
+}
