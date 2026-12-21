@@ -351,3 +351,30 @@ class CoAuthorTests(TestCase):
         self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
         act.refresh_from_db()
         self.assertEqual(act.status, Status.APPROVED)
+
+
+class PdfReportTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT,
+                                             last_name="Karimov", first_name="Akmal")
+        cls.po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT,
+                                          last_name="Gʻulomova", first_name="Oʻgiloy")
+        cls.po2 = User.objects.create_user("po2", password="x", role=Role.PO, position=Position.KATTA)
+        year = AcademicYear.objects.get()
+        Activity.objects.create(user=cls.po, year=year, category=Category.objects.get(code="IL02"), title="Maqola",
+                                date="2026-10-01", status=Status.APPROVED)
+
+    def test_pdfs(self):
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("report_pdf"))
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        r = self.client.get(reverse("teacher_pdf", args=[self.po.pk]))
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        self.client.force_login(self.po)
+        self.assertEqual(self.client.get(reverse("teacher_pdf", args=[self.po.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("report_pdf")).status_code, 403)
+        self.client.force_login(self.po2)
+        self.assertEqual(self.client.get(reverse("teacher_pdf", args=[self.po.pk])).status_code, 403)

@@ -12,6 +12,7 @@
     <select name="group" class="select select-sm w-auto" onchange="this.form.submit()" aria-label="Yo'nalish"><option value="">Barcha yo'nalishlar</option>{% for k,v in groups %}<option value="{{ k }}" {% if k == group %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   </form>
   <a class="btn btn-success btn-sm no-print" href="{% url 'report_export' %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel (SHIR shakli)</a>
+  <a class="btn btn-error btn-sm no-print" href="{% url 'report_pdf' %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF hisobot</a>
   <button class="btn btn-soft btn-secondary btn-sm btn-square no-print" onclick="window.print()" title="Chop etish" aria-label="Chop etish"><span class="icon-[tabler--printer] size-4"></span></button>
 </div>
 <div class="card">

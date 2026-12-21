@@ -80,6 +80,7 @@
       <h2 class="card-title">Mening rejam{% if request.user.position %} <span class="text-base-content/60 font-normal">· {{ request.user.get_position_display }}</span>{% endif %}</h2>
       {% if progress.overall is not None %}<span class="badge badge-soft badge-{{ progress.overall|pct_color }}">{{ progress.overall }}%</span>{% endif %}
       <a class="btn btn-soft btn-success btn-sm ms-auto" href="{% url 'teacher_export' request.user.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel</a>
+      <a class="btn btn-soft btn-error btn-sm" href="{% url 'teacher_pdf' request.user.pk %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF</a>
     </div>
     <div class="card-body px-0 pt-0">
       {% if not request.user.position %}<div class="alert alert-soft alert-warning mx-6 mb-4">Lavozimingiz kiritilmagan, shuning uchun reja ko'rsatilmaydi. Administratorga murojaat qiling.</div>{% endif %}

@@ -17,7 +17,7 @@ from accounts import telegram
 from accounts.documents import document_sections
 from accounts.models import LanguageCertificate, Position, Role, User
 
-from . import exports
+from . import exports, pdf
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
 from .models import Activity, Category, Group, IndividualNorm, PlanNorm, Status
@@ -343,6 +343,23 @@ def report_export(request):
     year = get_selected_year(request)
     cats, results = kafedra_progress(year)
     return exports.kafedra_xlsx(year, cats, results)
+
+
+@role_required(Role.MUDIR)
+def report_pdf(request):
+    year = get_selected_year(request)
+    cats, results = kafedra_progress(year)
+    return pdf.kafedra_pdf(year, cats, results)
+
+
+@login_required
+def teacher_pdf(request, pk):
+    teacher = get_object_or_404(User, pk=pk)
+    if not (request.user.pk == teacher.pk or request.user.can_review):
+        raise PermissionDenied
+    year = get_selected_year(request)
+    acts = list(activities_for(teacher, year).select_related("category").order_by("date")) if year else []
+    return pdf.teacher_pdf(teacher, year, user_progress(teacher, year), acts)
 
 
 @login_required

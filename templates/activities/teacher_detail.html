@@ -22,7 +22,10 @@
       {% if is_self %}<a class="btn btn-soft btn-primary btn-sm" href="{% url 'profile_edit' %}"><span class="icon-[tabler--pencil] size-4"></span>Profilni tahrirlash</a>{% endif %}
       {% if request.user.is_admin_role %}<a class="btn btn-soft btn-secondary btn-sm" href="{% url 'user_edit' teacher.pk %}"><span class="icon-[tabler--user-cog] size-4"></span>Lavozim / rol</a>{% endif %}
       {% if request.user.is_admin_role or request.user.is_mudir and not is_self %}<a class="btn btn-soft btn-info btn-sm" href="{% url 'plan_individual' teacher.pk %}"><span class="icon-[tabler--adjustments] size-4"></span>Rejani moslashtirish</a>{% endif %}
-      <a class="btn btn-soft btn-success btn-sm" href="{% url 'teacher_export' teacher.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel hisobot</a>
+      <div class="flex gap-2">
+        <a class="btn btn-soft btn-success btn-sm grow" href="{% url 'teacher_export' teacher.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel</a>
+        <a class="btn btn-soft btn-error btn-sm grow" href="{% url 'teacher_pdf' teacher.pk %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF</a>
+      </div>
     </div>
   </div>
 </div>
