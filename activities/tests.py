@@ -766,8 +766,13 @@ class EvaluationTests(TestCase):
         self.client.force_login(self.mudir)
         r = self.client.get(reverse("rating"))
         self.assertContains(r, "Valiyev")
+        # reyting barcha o'qituvchilarga ochiq, o'z o'rni ko'rsatiladi
         self.client.force_login(self.a)
-        self.assertNotEqual(self.client.get(reverse("rating")).status_code, 200)
+        r = self.client.get(reverse("rating"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["me"]["rank"], 1)
+        self.assertNotContains(r, "1-sem.")  # semestr kesimi faqat mudirga
+        self.assertIn("my_rank", self.client.get(reverse("dashboard")).context)
 
     def test_periodic_report_pdf(self):
         from .models import PeriodicReport
@@ -890,3 +895,87 @@ class DelegationTests(TestCase):
         today = timezone.localdate()
         Delegation.objects.create(deputy=self.b, start_date=today + timedelta(days=3), end_date=today + timedelta(days=6))
         self.assertFalse(User.objects.get(pk=self.b.pk).is_acting_mudir)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class AnnualReportTests(TestCase):
+    """Shaxsiy ish reja (Word) va yillik hisobot ZIP."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.t = User.objects.create_user("t", password="x", role=Role.PO, position=Position.DOTSENT,
+                                         first_name="Dilnoza", last_name="Mirzayeva", middle_name="Ulug'bek qizi")
+        cls.other = User.objects.create_user("o", password="x", role=Role.PO, position=Position.ASSISTENT)
+        y1 = cls.year.start_date.year
+        cat = Category.objects.get(code="IL02")
+        cls.a1 = Activity.objects.create(user=cls.t, year=cls.year, category=cat, title="OAK maqola: tahlil/usul",
+                                         date=date(y1, 11, 5), quantity=1, status=Status.APPROVED,
+                                         file=SimpleUploadedFile("m.pdf", b"%PDF-1.4 a", content_type="application/pdf"),
+                                         original_filename="m.pdf")
+        co = Activity.objects.create(user=cls.other, year=cls.year, category=Category.objects.get(code="IL08"),
+                                     title="Talaba bilan maqola", date=date(y1 + 1, 3, 1), quantity=1,
+                                     status=Status.APPROVED,
+                                     file=SimpleUploadedFile("s.pdf", b"%PDF-1.4 b", content_type="application/pdf"))
+        co.co_users.set([cls.t])
+        Activity.objects.create(user=cls.t, year=cls.year, category=cat, title="Kutilayotgan", date=date(y1, 12, 1),
+                                quantity=1, status=Status.PENDING,
+                                file=SimpleUploadedFile("p.pdf", b"x", content_type="application/pdf"))
+
+    def _doc(self, resp):
+        import io
+
+        import docx
+        d = docx.Document(io.BytesIO(b"".join(resp.streaming_content)))
+        return "\n".join(p.text for p in d.paragraphs), [[c.text for c in r.cells] for t in d.tables for r in t.rows]
+
+    def test_shir_plan_and_report(self):
+        from .services import user_progress
+        self.client.force_login(self.t)
+        r = self.client.get(reverse("shir_my"))
+        self.assertIn("Shaxsiy_ish_reja_", r["Content-Disposition"])
+        text, rows = self._doc(r)
+        self.assertIn("MIRZAYEVA DILNOZA ULUGʻBEK QIZI", text)
+        self.assertIn("dotsent (1 meʼyor)", text)
+        y1, y2 = str(self.year.start_date.year), str(self.year.end_date.year)
+        oak = [row for row in rows if row[1].startswith("Respublika OAK")]
+        self.assertEqual([row[2] for row in oak], [y1, y2])
+        plan = next(x.plan for x in user_progress(self.t, self.year)["rows"] if x.category.code == "IL02")
+        from .services import fmt_num
+        self.assertEqual(fmt_num(sum(Decimal(row[3].replace(",", ".")) if row[3] != "-" else 0 for row in oak)),
+                         fmt_num(plan))
+        self.assertTrue(all(row[4] == "" for row in oak))  # reja varianti — «Amalda» bo'sh
+        r = self.client.get(reverse("shir_my") + "?tur=hisobot")
+        _, rows = self._doc(r)
+        oak = [row for row in rows if row[1].startswith("Respublika OAK")]
+        self.assertEqual(oak[0][4:], ["05.11", "1"])  # kutilayotgan ish hisoblanmaydi
+        ustoz = [row for row in rows if row[1].startswith("\u201cUstoz") or "talaba" in row[1].lower()]
+        self.assertTrue(ustoz and ustoz[0][3])        # hammualliflikdagi ish ustoz-shogirdda
+        self.assertTrue(any(row[0].strip() == "Reja" and row[-1] not in ("", "0") for row in rows))
+
+    def test_zip_contents_and_access(self):
+        import io
+        import zipfile
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("teacher_zip", args=[self.t.pk]))
+        self.assertEqual(r.status_code, 200)
+        z = zipfile.ZipFile(io.BytesIO(b"".join(r.streaming_content)))
+        names = z.namelist()
+        files = [n for n in names if n.startswith("Asoslar/")]
+        self.assertEqual(len(files), 2)                                  # pending kirmaydi
+        self.assertTrue(any(n.startswith("Asoslar/2_Ilmiy") and n.endswith(".pdf") for n in files))
+        self.assertTrue(any(n.startswith("Asoslar/3_Ustoz") for n in files))
+        self.assertIn("Ishlar_royxati.xlsx", names)
+        self.assertTrue(any(n.startswith("Shaxsiy_ish_hisobot_") for n in names))
+        self.assertEqual(z.read([n for n in files if "2_Ilmiy" in n][0]), b"%PDF-1.4 a")
+        r = self.client.get(reverse("kafedra_zip"))
+        z = zipfile.ZipFile(io.BytesIO(b"".join(r.streaming_content)))
+        self.assertIn("Reyting.xlsx", z.namelist())
+        self.assertTrue(any("Mirzayeva" in n and "/Asoslar/" in n for n in z.namelist()))
+        # boshqa o'qituvchi ruxsatsiz
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(reverse("teacher_zip", args=[self.t.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("kafedra_zip")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("shir_of", args=[self.t.pk])).status_code, 403)

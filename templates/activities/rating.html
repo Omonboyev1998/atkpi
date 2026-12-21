@@ -3,29 +3,63 @@
 {% block title %}Reyting{% endblock %}
 {% block crumbs %}Kafedra / Reyting{% endblock %}
 {% block content %}
-<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-  <div>
-    <h1 class="text-2xl font-semibold">O'qituvchilar reytingi (KPI)</h1>
-    <p class="text-base-content/60 mt-1">{{ year.name }} · ball = tasdiqlangan ish miqdori × faoliyat turi bali (hammualliflik ham hisobga olinadi).
-      {% if request.user.is_admin_role %}Ballarni <a class="link" href="{% url 'admin:activities_category_changelist' %}">boshqaruv panelida</a> o'zgartirish mumkin.{% endif %}</p>
-  </div>
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">O'qituvchilar reytingi</h1>
+  <p class="text-base-content/60 mt-1 text-sm">{{ year.name }} o'quv yili · KPI ball = tasdiqlangan ish miqdori × faoliyat turi bali (hammualliflik ham hisobga olinadi). «Mumkin» — yillik reja to'liq bajarilsa to'planadigan ball.
+    {% if request.user.is_admin_role %}Ballar <a class="link" href="{% url 'admin:activities_category_changelist' %}">boshqaruv panelida</a> o'zgartiriladi.{% endif %}</p>
 </div>
+
+{% if me %}
+<div class="mb-6 grid gap-4 sm:grid-cols-3">
+  <div class="card"><div class="card-body flex-row items-center gap-4 py-5">
+    <span class="bg-warning/10 text-warning flex size-12 items-center justify-center rounded-full"><span class="icon-[tabler--trophy] size-6"></span></span>
+    <div><div class="text-base-content/60 text-sm">Sizning o'rningiz</div><div class="text-2xl font-semibold">{{ me.rank }} <span class="text-base-content/50 text-base font-normal">/ {{ total }}</span></div></div>
+  </div></div>
+  <div class="card"><div class="card-body gap-2 py-5">
+    <div class="flex items-baseline justify-between"><span class="text-base-content/60 text-sm">KPI ball</span><span class="text-sm tabular-nums">{{ me.kpi_pct|default:"0" }}%</span></div>
+    <div class="text-2xl font-semibold tabular-nums">{{ me.score|num|default:"0" }} <span class="text-base-content/50 text-base font-normal">/ {{ me.max|num|default:"0" }} mumkin</span></div>
+    <div class="progress h-1.5"><div class="progress-bar progress-primary" style="width: {{ me.kpi_pct|default:0 }}%"></div></div>
+  </div></div>
+  <div class="card"><div class="card-body gap-2 py-5">
+    <div class="flex items-baseline justify-between"><span class="text-base-content/60 text-sm">Yillik reja bajarilishi</span></div>
+    <div class="text-2xl font-semibold tabular-nums">{{ me.overall|default:"0" }}%</div>
+    <div class="progress h-1.5"><div class="progress-bar progress-{{ me.overall|pct_color }}" style="width: {{ me.overall|default:0 }}%"></div></div>
+  </div></div>
+</div>
+{% endif %}
+
 <div class="card"><div class="overflow-x-auto">
 <table class="table">
-  <thead><tr><th class="w-12">O'rin</th><th>O'qituvchi</th><th class="min-w-56">Ball</th><th class="text-center">1-semestr</th><th class="text-center">2-semestr</th>{% if prev %}<th class="text-center">{{ prev.name }}</th>{% endif %}<th class="text-center">Reja</th></tr></thead>
+  <thead><tr>
+    <th class="w-14 text-center">O'rin</th><th>O'qituvchi</th>
+    <th class="min-w-48">Yillik reja bajarilishi</th>
+    <th class="min-w-56">KPI ball <span class="text-base-content/50 font-normal normal-case">(to'plangan / mumkin)</span></th>
+    <th class="text-center">Ishlar</th>
+    {% if request.user.can_review %}<th class="text-center">1-sem.</th><th class="text-center">2-sem.</th>{% if prev %}<th class="text-center">{{ prev.name }}</th>{% endif %}{% endif %}
+  </tr></thead>
   <tbody>
   {% for r in rows %}
-    <tr class="row-hover">
-      <td class="text-center">{% if r.rank == 1 and r.score %}<span class="icon-[tabler--medal] size-6 text-yellow-500" title="1-o'rin"></span>{% elif r.rank == 2 and r.score %}<span class="icon-[tabler--medal] size-6 text-slate-400" title="2-o'rin"></span>{% elif r.rank == 3 and r.score %}<span class="icon-[tabler--medal] size-6 text-amber-700" title="3-o'rin"></span>{% else %}<span class="text-base-content/60 font-medium">{{ r.rank }}</span>{% endif %}</td>
-      <td><a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.full_name }}</a><div class="text-base-content/50 text-xs">{{ r.user.get_position_display }}</div></td>
-      <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar progress-primary" style="width: {{ r.bar }}%"></div></div><span class="w-12 text-end font-semibold tabular-nums">{{ r.score|num|default:"0" }}</span></div></td>
+    <tr class="{% if r.user.pk == request.user.pk %}bg-primary/5{% endif %}">
+      <td class="text-center">{% if r.rank <= 3 and r.score %}<span class="icon-[tabler--medal] size-6 {% if r.rank == 1 %}text-yellow-500{% elif r.rank == 2 %}text-slate-400{% else %}text-amber-700{% endif %}" title="{{ r.rank }}-o'rin"></span>{% else %}<span class="text-base-content/60 font-medium">{{ r.rank }}</span>{% endif %}</td>
+      <td>
+        <div class="flex items-center gap-3">{% include "includes/avatar.html" with person=r.user size="size-9" text="text-sm" %}
+          <div class="min-w-0">{% if request.user.can_review %}<a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.full_name }}</a>{% else %}<span class="font-medium">{{ r.user.full_name }}</span>{% endif %}
+            {% if r.user.pk == request.user.pk %}<span class="badge badge-primary badge-xs ms-1">siz</span>{% endif %}
+            <div class="text-base-content/50 text-xs">{{ r.user.get_position_display }}{% if r.user.rate != 1 %} · {{ r.user.rate|num }} stavka{% endif %}</div></div></div>
+      </td>
+      <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar progress-{{ r.overall|pct_color }}" style="width: {{ r.overall|default:0 }}%"></div></div><span class="w-11 text-end tabular-nums">{% if r.overall is not None %}{{ r.overall }}%{% else %}—{% endif %}</span></div></td>
+      <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar progress-primary" style="width: {{ r.kpi_pct|default:0 }}%"></div></div>
+        <span class="w-24 text-end tabular-nums"><b>{{ r.score|num|default:"0" }}</b> <span class="text-base-content/50">/ {{ r.max|num|default:"0" }}</span></span></div></td>
+      <td class="text-center tabular-nums">{{ r.approved }}</td>
+      {% if request.user.can_review %}
       <td class="text-center tabular-nums">{{ r.sem1|num|default:"0" }}</td>
       <td class="text-center tabular-nums">{{ r.sem2|num|default:"0" }}</td>
       {% if prev %}<td class="text-center tabular-nums">{% if r.prev is not None %}{{ r.prev|num|default:"0" }}{% else %}—{% endif %}</td>{% endif %}
-      <td class="text-center">{% if r.overall is not None %}<span class="badge badge-soft badge-{{ r.overall|pct_color }} badge-sm">{{ r.overall }}%</span>{% else %}—{% endif %}</td>
+      {% endif %}
     </tr>
-  {% empty %}<tr><td colspan="7" class="text-base-content/60 py-10 text-center">O'qituvchilar yo'q.</td></tr>{% endfor %}
+  {% empty %}<tr><td colspan="8" class="text-base-content/60 py-10 text-center">O'qituvchilar yo'q.</td></tr>{% endfor %}
   </tbody>
 </table>
 </div></div>
+<p class="text-base-content/50 mt-3 text-xs">«Ishlar» — reja bo'yicha kamida bitta tasdiqlangan ishi bor faoliyat turlari soni. Reja foizi har bir faoliyat turining bajarilishi o'rtachasi (100% dan oshmaydi).</p>
 {% endblock %}

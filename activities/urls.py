@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import control, delegation, evaluation, notify, tasks, views
+from . import annual, control, delegation, evaluation, notify, tasks, views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -42,6 +42,10 @@ urlpatterns = [
     path("oqituvchilar/<int:pk>/", views.teacher_detail, name="teacher_detail"),
     path("oqituvchilar/<int:pk>/excel/", views.teacher_export, name="teacher_export"),
     path("oqituvchilar/<int:pk>/pdf/", views.teacher_pdf, name="teacher_pdf"),
+    path("oqituvchilar/<int:pk>/shaxsiy-ish-reja/", annual.shir_download, name="shir_of"),
+    path("oqituvchilar/<int:pk>/yillik-hisobot.zip", annual.teacher_zip, name="teacher_zip"),
+    path("mening-rejam/shaxsiy-ish-reja/", annual.shir_download, name="shir_my"),
+    path("hisobot/yillik-hisobot.zip", annual.kafedra_zip, name="kafedra_zip"),
     path("oqituvchilar/<int:pk>/reja/", views.plan_individual, name="plan_individual"),
     path("hisobot/", views.report, name="report"),
     path("hisobot/excel/", views.report_export, name="report_export"),

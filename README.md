@@ -157,3 +157,10 @@ data/              SHIR reja 2026-2027 (Excel)
 ## Ma'lumotnoma (obyektivka)
 
 "Ma'lumotnoma" sahifasida (Hujjatlarim yonida) 3.5-shakl uchun ma'lumotlar kiritiladi: tug'ilgan joyi, millati, partiyaviyligi, mukofotlar, deputatlik, mehnat faoliyati va yaqin qarindoshlar. Ism, sana, rasm, diplom, ilmiy daraja/unvon va tillar profil va hujjatlardan olinadi. Word fayli (A5, Times New Roman) kirill yoki lotin alifbosida yuklab olinadi; kirill matni avtomatik o'giriladi, topshirishdan oldin tekshiring. Qarindoshlar ma'lumotini faqat egasi va administrator ko'radi.
+
+## Shaxsiy ish reja va yillik hisobot
+
+- **Shaxsiy ish reja (Word)** institut namunasi (`activities/docx_templates/shir.docx`) asosida har bir o'qituvchi uchun avtomatik tuziladi: lavozim normasi (stavka va individual reja hisobga olinadi) yillarga bo'linib «Reja» ustunlariga yoziladi. «Hisobot» varianti «Amalda» ustunlari (tasdiqlangan ishlar sanasi va soni) va reyting ballari jadvali bilan chiqadi. O'quv yuklamasi jadvali qo'lda to'ldiriladi.
+- **Yillik hisobot (ZIP)**: o'qituvchi bo'yicha — ish reja, hisobot, PDF, ishlar ro'yxati (Excel) va `Asoslar/` papkasida bo'limlarga ajratilgan tasdiqlovchi hujjatlar. Mudir butun kafedra ZIP'ini «Hisobot» sahifasidan oladi.
+- **Reyting** barcha o'qituvchilarga ochiq: o'rin, yillik reja foizi, KPI ball (to'plangan / reja bo'yicha mumkin).
+- Shablonni yangilash: `python scripts/make_shir_template.py namuna.docx activities/docx_templates/shir.docx`.

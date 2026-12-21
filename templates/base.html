@@ -47,6 +47,7 @@
         <li><a href="{% url 'my_tasks' %}" class="{% if url == 'my_tasks' %}menu-active{% endif %}"><span class="icon-[tabler--subtask] size-5"></span>Topshiriqlarim
           {% if active_task_count %}<span class="badge badge-primary badge-sm ms-auto">{{ active_task_count }}</span>{% endif %}</a></li>
         <li><a href="{% url 'orcid_works' %}" class="{% if url == 'orcid_works' %}menu-active{% endif %}"><span class="icon-[tabler--books] size-5"></span>ORCID ishlarim</a></li>
+        <li><a href="{% url 'rating' %}" class="{% if url == 'rating' %}menu-active{% endif %}"><span class="icon-[tabler--trophy] size-5"></span>Reyting</a></li>
       {% endif %}
       {% if u.can_review %}
         <li class="menu-title pt-4">Kafedra</li>
@@ -55,7 +56,7 @@
         <li><a href="{% url 'teacher_list' %}" class="{% if url == 'teacher_list' %}menu-active{% endif %}"><span class="icon-[tabler--users] size-5"></span>Professor-o'qituvchilar</a></li>
         <li><a href="{% url 'report' %}" class="{% if url == 'report' %}menu-active{% endif %}"><span class="icon-[tabler--table] size-5"></span>Hisobot</a></li>
         <li><a href="{% url 'task_list' %}" class="{% if url == 'task_list' or url == 'task_create' or url == 'task_detail' or url == 'task_board' %}menu-active{% endif %}"><span class="icon-[tabler--subtask] size-5"></span>Topshiriqlar</a></li>
-        <li><a href="{% url 'rating' %}" class="{% if url == 'rating' %}menu-active{% endif %}"><span class="icon-[tabler--trophy] size-5"></span>Reyting</a></li>
+        {% if not u.is_teacher %}<li><a href="{% url 'rating' %}" class="{% if url == 'rating' %}menu-active{% endif %}"><span class="icon-[tabler--trophy] size-5"></span>Reyting</a></li>{% endif %}
         <li><a href="{% url 'periodic_report_list' %}" class="{% if url == 'periodic_report_list' %}menu-active{% endif %}"><span class="icon-[tabler--report] size-5"></span>Davriy hisobot</a></li>
         <li><a href="{% url 'checkpoints' %}" class="{% if url == 'checkpoints' %}menu-active{% endif %}"><span class="icon-[tabler--flag] size-5"></span>Nazorat nuqtalari</a></li>
         <li><a href="{% url 'documents_control' %}" class="{% if url == 'documents_control' %}menu-active{% endif %}"><span class="icon-[tabler--file-check] size-5"></span>Hujjatlar nazorati</a></li>

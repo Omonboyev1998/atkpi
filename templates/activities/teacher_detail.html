@@ -17,6 +17,7 @@
     <div class="px-4 text-center">
       <div class="text-{{ progress.overall|pct_color }} text-4xl font-bold tabular-nums">{% if progress.overall is not None %}{{ progress.overall }}%{% else %}—{% endif %}</div>
       <div class="text-base-content/60 text-sm">{{ year.name }} rejasi</div>
+      {% if rank %}<a href="{% url 'rating' %}" class="badge badge-soft badge-primary mt-2 gap-1" title="KPI: to'plangan / reja bo'yicha mumkin"><span class="icon-[tabler--trophy] size-3.5"></span>{{ rank.rank }}/{{ rank_total }}-o'rin · {{ rank.score|num|default:"0" }}/{{ rank.max|num|default:"0" }} ball</a>{% endif %}
     </div>
     <div class="no-print flex flex-col gap-2">
       {% if is_self %}<a class="btn btn-soft btn-primary btn-sm" href="{% url 'profile_edit' %}"><span class="icon-[tabler--pencil] size-4"></span>Profilni tahrirlash</a>{% endif %}
@@ -28,6 +29,11 @@
         <a class="btn btn-soft btn-success btn-sm grow" href="{% url 'teacher_export' teacher.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel</a>
         <a class="btn btn-soft btn-error btn-sm grow" href="{% url 'teacher_pdf' teacher.pk %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF</a>
       </div>
+      <div class="flex gap-2">
+        <a class="btn btn-soft btn-info btn-sm grow" href="{% url 'shir_of' teacher.pk %}" title="Shaxsiy ish reja — yil boshidagi reja"><span class="icon-[tabler--file-type-docx] size-4"></span>Ish reja</a>
+        <a class="btn btn-soft btn-info btn-sm grow" href="{% url 'shir_of' teacher.pk %}?tur=hisobot" title="Shaxsiy ish reja — «Amalda» ustunlari va reyting ballari bilan"><span class="icon-[tabler--file-type-docx] size-4"></span>Hisobot</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="{% url 'teacher_zip' teacher.pk %}" title="Ish reja, hisobot, ro'yxat va barcha tasdiqlovchi hujjatlar"><span class="icon-[tabler--file-zip] size-4"></span>Yillik hisobot + asoslar (ZIP)</a>
     </div>
   </div>
 </div>

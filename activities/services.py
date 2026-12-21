@@ -275,6 +275,11 @@ def semester_bounds(year):
     return (year.start_date, split - timedelta(days=1)), (split, year.end_date)
 
 
+def max_points(rows):
+    """Reja to'liq bajarilsa to'planadigan ball: Σ reja × faoliyat turi bali."""
+    return sum((r.plan * r.category.points for r in rows if r.plan), Decimal(0))
+
+
 def rating(year):
     users = list(teachers_queryset())
     _, results = kafedra_progress(year, users)
@@ -287,9 +292,13 @@ def rating(year):
     prev_scores = kpi_scores(prev, users) if prev else {}
     rows = []
     for u in users:
-        rows.append({"user": u, "score": total.get(u.pk, Decimal(0)), "sem1": sem1.get(u.pk, Decimal(0)),
+        score = total.get(u.pk, Decimal(0))
+        mx = max_points(by_user[u.pk]["rows"])
+        rows.append({"user": u, "score": score, "sem1": sem1.get(u.pk, Decimal(0)),
                      "sem2": sem2.get(u.pk, Decimal(0)), "prev": prev_scores.get(u.pk) if prev else None,
-                     "overall": by_user[u.pk]["overall"]})
+                     "overall": by_user[u.pk]["overall"], "max": mx,
+                     "kpi_pct": min(100, int(round(score * 100 / mx))) if mx else None,
+                     "approved": by_user[u.pk]["approved"]})
     rows.sort(key=lambda r: (-r["score"], -(r["overall"] or 0), r["user"].last_name))
     top = rows[0]["score"] if rows and rows[0]["score"] else Decimal(1)
     for i, r in enumerate(rows, start=1):

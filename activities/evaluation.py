@@ -22,11 +22,16 @@ from .services import rating, semester_bounds
 
 # --------------------------------------------------------------------------- reyting
 
-@role_required(Role.MUDIR)
+@login_required
 def rating_view(request):
+    """Reyting kafedradagi barcha o'qituvchilarga ochiq: kim qancha ish qilgani ko'rinib turadi."""
+    if not (request.user.is_teacher or request.user.can_review_any):
+        raise PermissionDenied
     year = get_selected_year(request)
     rows, prev = rating(year) if year else ([], None)
-    return render(request, "activities/rating.html", {"rows": rows, "prev": prev, "year": year})
+    me = next((r for r in rows if r["user"].pk == request.user.pk), None)
+    return render(request, "activities/rating.html", {"rows": rows, "prev": prev, "year": year, "me": me,
+                                                      "total": len(rows)})
 
 
 # --------------------------------------------------------------------------- davriy hisobot

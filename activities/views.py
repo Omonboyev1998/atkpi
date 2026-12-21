@@ -48,6 +48,12 @@ def dashboard(request):
                                .select_related("task")[:5]) if year else []
         ctx["revision_items"] = list(Activity.objects.filter(user=user, status=Status.REVISION)
                                      .select_related("category")[:10])
+        if year:
+            from .services import rating
+            rows, _ = rating(year)
+            me = next((r for r in rows if r["user"].pk == user.pk), None)
+            if me:
+                ctx["my_rank"] = {"me": me, "total": len(rows), "leader": rows[0] if rows and rows[0]["score"] else None}
         soon = timezone.localdate() + timedelta(days=LanguageCertificate.EXPIRING_DAYS)
         ctx["expiring_certs"] = list(user.language_certificates.filter(expiry_date__lte=soon))
     if user.can_review:
@@ -371,6 +377,11 @@ def teacher_detail(request, pk):
         "activities": acts[:50], "counts": counts, "is_self": request.user.pk == teacher.pk,
     }
     ctx.update(document_sections(request.user, teacher))
+    if year:
+        from .services import rating
+        _rows, _ = rating(year)
+        ctx["rank"] = next((r for r in _rows if r["user"].pk == teacher.pk), None)
+        ctx["rank_total"] = len(_rows)
     from .evaluation import TeacherNoteForm, notes_for
     ctx["notes"] = notes_for(request.user, teacher)
     ctx["note_form"] = TeacherNoteForm() if request.user.can_review and request.user.pk != teacher.pk else None

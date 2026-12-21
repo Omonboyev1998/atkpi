@@ -43,6 +43,15 @@
       <a class="link" href="{% url 'my_documents' %}">Hujjatlarim</a></div></div>
 {% endif %}
 
+{% if my_rank %}{% with me=my_rank.me %}
+<a href="{% url 'rating' %}" class="stats stats-border bg-base-100 max-lg:stats-vertical hover:border-primary/40 mb-6 w-full transition-colors">
+  <div class="stat"><div class="stat-figure text-warning"><span class="icon-[tabler--trophy] size-8"></span></div><div class="stat-title">Kafedra reytingida</div><div class="stat-value">{{ me.rank }}<span class="text-base-content/40 text-lg font-normal"> / {{ my_rank.total }}</span></div><div class="stat-desc">o'rin</div></div>
+  <div class="stat"><div class="stat-figure text-primary"><span class="icon-[tabler--star] size-8"></span></div><div class="stat-title">KPI ball</div><div class="stat-value">{{ me.score|num|default:"0" }}<span class="text-base-content/40 text-lg font-normal"> / {{ me.max|num|default:"0" }}</span></div><div class="stat-desc">to'plangan / reja bo'yicha mumkin ({{ me.kpi_pct|default:"0" }}%)</div></div>
+  <div class="stat"><div class="stat-figure text-{{ me.overall|pct_color }}"><span class="icon-[tabler--chart-pie] size-8"></span></div><div class="stat-title">Yillik reja</div><div class="stat-value">{{ me.overall|default:"0" }}%</div><div class="stat-desc">bajarildi</div></div>
+  <div class="stat"><div class="stat-figure text-success"><span class="icon-[tabler--crown] size-8"></span></div><div class="stat-title">Yetakchi</div><div class="stat-value truncate text-xl">{% if my_rank.leader %}{{ my_rank.leader.user.short_name }}{% else %}—{% endif %}</div><div class="stat-desc">{% if my_rank.leader %}{{ my_rank.leader.score|num }} ball · reja {{ my_rank.leader.overall|default:"0" }}%{% else %}hali ball yo'q{% endif %}</div></div>
+</a>
+{% endwith %}{% endif %}
+
 {% if stats %}
 <div class="stats stats-border bg-base-100 max-lg:stats-vertical mb-6 w-full">
   <div class="stat"><div class="stat-figure text-primary"><span class="icon-[tabler--users] size-8"></span></div><div class="stat-title">Faol foydalanuvchi</div><div class="stat-value">{{ stats.users }}</div><div class="stat-desc">{{ stats.teachers }} ta professor-o'qituvchi</div></div>
@@ -131,7 +140,15 @@
     <div class="card-header flex items-center gap-2">
       <h2 class="card-title">Mening rejam{% if request.user.position %} <span class="text-base-content/60 font-normal">· {{ request.user.get_position_display }}</span>{% endif %}</h2>
       {% if progress.overall is not None %}<span class="badge badge-soft badge-{{ progress.overall|pct_color }}">{{ progress.overall }}%</span>{% endif %}
-      <a class="btn btn-soft btn-success btn-sm ms-auto" href="{% url 'teacher_export' request.user.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel</a>
+      <div class="dropdown relative ms-auto inline-flex [--placement:bottom-end]">
+        <button id="shir-dd" type="button" class="dropdown-toggle btn btn-soft btn-info btn-sm" aria-haspopup="menu" aria-expanded="false"><span class="icon-[tabler--file-type-docx] size-4"></span>Shaxsiy ish reja<span class="icon-[tabler--chevron-down] size-3.5"></span></button>
+        <ul class="dropdown-menu dropdown-open:opacity-100 hidden min-w-64" role="menu" aria-labelledby="shir-dd">
+          <li><a class="dropdown-item" href="{% url 'shir_my' %}"><span class="icon-[tabler--clipboard-list] size-4"></span>Reja (yil boshi uchun)</a></li>
+          <li><a class="dropdown-item" href="{% url 'shir_my' %}?tur=hisobot"><span class="icon-[tabler--clipboard-check] size-4"></span>Hisobot (bajarilishi bilan)</a></li>
+          <li><a class="dropdown-item" href="{% url 'teacher_zip' request.user.pk %}"><span class="icon-[tabler--file-zip] size-4"></span>Hisobot + asoslar (ZIP)</a></li>
+        </ul>
+      </div>
+      <a class="btn btn-soft btn-success btn-sm" href="{% url 'teacher_export' request.user.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel</a>
       <a class="btn btn-soft btn-error btn-sm" href="{% url 'teacher_pdf' request.user.pk %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF</a>
     </div>
     <div class="card-body px-0 pt-0">
