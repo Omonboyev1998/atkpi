@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AcademicYear, Activity, Category, PlanNorm
+from .models import AcademicYear, Activity, Category, IndividualNorm, PlanNorm
 
 
 @admin.register(AcademicYear)
@@ -30,3 +30,10 @@ class ActivityAdmin(admin.ModelAdmin):
     search_fields = ("title", "user__last_name", "user__first_name")
     raw_id_fields = ("user", "reviewed_by")
     date_hierarchy = "date"
+
+
+@admin.register(IndividualNorm)
+class IndividualNormAdmin(admin.ModelAdmin):
+    list_display = ("year", "user", "category", "value", "comment", "set_by")
+    list_filter = ("year",)
+    raw_id_fields = ("user", "set_by")

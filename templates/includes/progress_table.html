@@ -9,7 +9,7 @@
     <tr class="row-hover">
       <td><span title="{{ r.category.name }}">{{ r.category.short_name }}</span>
         {% if r.pending %}<span class="badge badge-soft badge-warning badge-sm ms-1" title="Tasdiq kutilmoqda">{{ r.pending }} kutilmoqda</span>{% endif %}</td>
-      <td class="max-w-28 truncate text-center">{% if r.norm %}<span title="{{ r.norm.text }}">{{ r.norm.display }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+      <td class="max-w-28 truncate text-center">{% if r.plan_display %}<span title="{{ r.plan_title }}" class="{% if r.plan_source == 'individual' %}text-info font-medium{% elif r.plan_source == 'rate' %}text-secondary font-medium{% endif %}">{{ r.plan_display }}</span>{% if r.plan_source == 'individual' %}<span class="icon-[tabler--user-edit] text-info ms-1 size-3.5 align-middle" title="{{ r.plan_title }}"></span>{% elif r.plan_source == 'rate' %}<span class="icon-[tabler--percentage] text-secondary ms-1 size-3.5 align-middle" title="{{ r.plan_title }}"></span>{% endif %}{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
       <td class="text-center whitespace-nowrap">{% if r.done %}<span class="font-medium">{{ r.done|num }}</span> <span class="text-base-content/50 text-xs">{{ r.category.unit }}</span>{% else %}<span class="text-base-content/40">0</span>{% endif %}</td>
       <td>{% include "includes/progress_bar.html" with pct=r.percent %}</td>
       {% if can_add %}<td class="text-end"><a class="btn btn-soft btn-primary btn-xs btn-square" href="{% url 'activity_create' %}?category={{ r.category.pk }}" title="Shu turga ish yuklash" aria-label="Shu turga ish yuklash"><span class="icon-[tabler--plus] size-4"></span></a></td>{% endif %}

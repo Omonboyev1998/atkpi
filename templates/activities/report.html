@@ -27,8 +27,8 @@
         <td class="sticky-col"><a href="{% url 'teacher_detail' r.user.pk %}" class="link link-hover font-medium">{{ r.user.short_name }}</a><div class="text-base-content/60 text-xs">{{ r.user.get_position_display }}</div></td>
         <td>{% if r.overall is not None %}<span class="badge badge-soft badge-{{ r.overall|pct_color }} badge-sm">{{ r.overall }}%</span>{% else %}—{% endif %}</td>
         {% for row in r.shown %}
-          <td class="tabular-nums {% if row.plan and row.done >= row.plan %}done-full{% elif row.done %}done-part{% endif %}" title="{{ row.category.short_name }}{% if row.norm %}: reja {{ row.norm.display }}{% endif %}">
-            {% if row.norm or row.done %}{{ row.done|num|default:"0" }}<span class="text-base-content/50">/{% if row.plan %}{{ row.plan|num }}{% else %}–{% endif %}</span>{% else %}<span class="text-base-content/30">·</span>{% endif %}
+          <td class="tabular-nums {% if row.plan and row.done >= row.plan %}done-full{% elif row.done %}done-part{% endif %}" title="{{ row.category.short_name }}{% if row.plan_display %}: reja {{ row.plan_display }}{% if row.plan_title %} ({{ row.plan_title }}){% endif %}{% endif %}">
+            {% if row.plan_display or row.done %}{{ row.done|num|default:"0" }}<span class="text-base-content/50">/{% if row.plan %}{{ row.plan|num }}{% else %}–{% endif %}</span>{% else %}<span class="text-base-content/30">·</span>{% endif %}
             {% if row.pending %}<sup class="text-warning font-semibold" title="Kutilmoqda">+{{ row.pending }}</sup>{% endif %}
           </td>
         {% endfor %}

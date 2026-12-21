@@ -14,6 +14,7 @@ urlpatterns = [
     path("oqituvchilar/", views.teacher_list, name="teacher_list"),
     path("oqituvchilar/<int:pk>/", views.teacher_detail, name="teacher_detail"),
     path("oqituvchilar/<int:pk>/excel/", views.teacher_export, name="teacher_export"),
+    path("oqituvchilar/<int:pk>/reja/", views.plan_individual, name="plan_individual"),
     path("hisobot/", views.report, name="report"),
     path("hisobot/excel/", views.report_export, name="report_export"),
     path("reja/", views.plan, name="plan"),

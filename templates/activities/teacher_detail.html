@@ -8,7 +8,7 @@
     {% include "includes/avatar.html" with person=teacher size="size-20" text="text-3xl" %}
     <div class="me-auto min-w-0">
       <h1 class="text-2xl font-semibold">{{ teacher.full_name }}</h1>
-      <p class="text-base-content/70 mt-1">{{ teacher.get_position_display|default:"Lavozim kiritilmagan" }}{% if teacher.academic_degree %} · {{ teacher.get_academic_degree_display }}{% endif %}{% if teacher.academic_title %} · {{ teacher.get_academic_title_display }}{% endif %}</p>
+      <p class="text-base-content/70 mt-1">{{ teacher.get_position_display|default:"Lavozim kiritilmagan" }}{% if teacher.rate != 1 %} · {{ teacher.rate|num }} stavka{% endif %}{% if teacher.academic_degree %} · {{ teacher.get_academic_degree_display }}{% endif %}{% if teacher.academic_title %} · {{ teacher.get_academic_title_display }}{% endif %}</p>
       <div class="text-base-content/60 mt-2 flex flex-wrap gap-4 text-sm">
         {% if teacher.email %}<span class="inline-flex items-center gap-1"><span class="icon-[tabler--mail] size-4"></span>{{ teacher.email }}</span>{% endif %}
         {% if teacher.phone %}<span class="inline-flex items-center gap-1"><span class="icon-[tabler--phone] size-4"></span>{{ teacher.phone }}</span>{% endif %}
@@ -21,6 +21,7 @@
     <div class="no-print flex flex-col gap-2">
       {% if is_self %}<a class="btn btn-soft btn-primary btn-sm" href="{% url 'profile_edit' %}"><span class="icon-[tabler--pencil] size-4"></span>Profilni tahrirlash</a>{% endif %}
       {% if request.user.is_admin_role %}<a class="btn btn-soft btn-secondary btn-sm" href="{% url 'user_edit' teacher.pk %}"><span class="icon-[tabler--user-cog] size-4"></span>Lavozim / rol</a>{% endif %}
+      {% if request.user.is_admin_role or request.user.is_mudir and not is_self %}<a class="btn btn-soft btn-info btn-sm" href="{% url 'plan_individual' teacher.pk %}"><span class="icon-[tabler--adjustments] size-4"></span>Rejani moslashtirish</a>{% endif %}
       <a class="btn btn-soft btn-success btn-sm" href="{% url 'teacher_export' teacher.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel hisobot</a>
     </div>
   </div>

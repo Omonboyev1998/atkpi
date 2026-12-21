@@ -98,6 +98,30 @@ class PlanNorm(models.Model):
         return self.text or (f"{self.value.normalize():f}" if self.value is not None else "")
 
 
+class IndividualNorm(models.Model):
+    """Alohida o'qituvchi uchun mudir belgilagan reja (lavozim normasi va stavka o'rniga ishlatiladi)."""
+
+    year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name="individual_norms",
+                             verbose_name="O'quv yili")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="individual_norms",
+                             verbose_name="O'qituvchi")
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="individual_norms",
+                                 verbose_name="Faoliyat turi")
+    value = models.DecimalField("Reja", max_digits=8, decimal_places=2, help_text="0 — shu tur bo'yicha reja yo'q")
+    comment = models.CharField("Izoh (sabab)", max_length=255, blank=True)
+    set_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+", verbose_name="Kim belgilagan")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("year", "user", "category")
+        verbose_name = "Individual reja"
+        verbose_name_plural = "Individual rejalar"
+
+    def __str__(self):
+        return f"{self.user} · {self.category}: {self.value}"
+
+
 class Status(models.TextChoices):
     PENDING = "pending", "Ko'rib chiqilmoqda"
     APPROVED = "approved", "Tasdiqlangan"

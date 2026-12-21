@@ -1,5 +1,6 @@
 import mimetypes
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -17,8 +18,8 @@ from accounts.models import LanguageCertificate, Position, Role, User
 from . import exports
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
-from .models import Activity, Category, Group, PlanNorm, Status
-from .services import kafedra_progress, teachers_queryset, user_progress
+from .models import Activity, Category, Group, IndividualNorm, PlanNorm, Status
+from .services import kafedra_progress, resolve_plan, teachers_queryset, user_progress
 from .shir_import import import_shir, parse_norm
 
 INLINE_TYPES = {"pdf", "jpg", "jpeg", "png"}
@@ -256,6 +257,61 @@ def teacher_detail(request, pk):
     }
     ctx.update(document_sections(request.user, teacher))
     return render(request, "activities/teacher_detail.html", ctx)
+
+
+@role_required(Role.MUDIR)
+def plan_individual(request, pk):
+    """Mudir alohida o'qituvchi rejasini moslaydi. O'z rejasini faqat administrator o'zgartiradi."""
+    teacher = get_object_or_404(User, pk=pk, role__in=[Role.MUDIR, Role.PO])
+    if teacher.pk == request.user.pk and not request.user.is_admin_role:
+        raise PermissionDenied
+    year = get_selected_year(request)
+    if not year:
+        messages.error(request, "O'quv yili tanlanmagan.")
+        return redirect("teacher_detail", pk=pk)
+    cats = list(Category.objects.filter(is_active=True))
+    norms = {n.category_id: n for n in PlanNorm.objects.filter(year=year, position=teacher.position)} \
+        if teacher.position else {}
+    existing = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=teacher)}
+    errors = {}
+    if request.method == "POST":
+        changed = 0
+        for c in cats:
+            raw = request.POST.get(f"v_{c.pk}", "").strip().replace(",", ".")
+            comment = request.POST.get(f"c_{c.pk}", "").strip()[:255]
+            cur = existing.get(c.pk)
+            if raw == "":
+                if cur:
+                    cur.delete()
+                    changed += 1
+                continue
+            try:
+                value = Decimal(raw)
+                if value < 0 or value > 1000:
+                    raise InvalidOperation
+            except InvalidOperation:
+                errors[c.pk] = raw
+                continue
+            if cur and cur.value == value and cur.comment == comment:
+                continue
+            IndividualNorm.objects.update_or_create(
+                year=year, user=teacher, category=c,
+                defaults={"value": value, "comment": comment, "set_by": request.user})
+            changed += 1
+        if not errors:
+            messages.success(request, f"{teacher.short_name} rejasi saqlandi ({changed} ta o'zgarish).")
+            return redirect("teacher_detail", pk=pk)
+        messages.error(request, "Ba'zi kataklarda son noto'g'ri kiritilgan — ular saqlanmadi.")
+        existing = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=teacher)}
+    rows = []
+    for c in cats:
+        norm = norms.get(c.pk)
+        base_plan, base_display, base_title, _ = resolve_plan(norm, teacher.rate, None)
+        rows.append({"category": c, "norm": norm, "base_display": base_display, "base_title": base_title,
+                     "individual": existing.get(c.pk), "error": errors.get(c.pk)})
+    return render(request, "activities/plan_individual.html", {
+        "teacher": teacher, "year": year, "rows": rows, "groups": Group.choices,
+    })
 
 
 @role_required(Role.MUDIR)

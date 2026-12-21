@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load kafedra %}
+{% block title %}Individual reja{% endblock %}
+{% block crumbs %}{{ teacher.short_name }} / Rejani moslashtirish{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Rejani moslashtirish — {{ teacher.full_name }}</h1>
+  <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili · {{ teacher.get_position_display|default:"lavozim yo'q" }} · {{ teacher.rate|num }} stavka</p>
+</div>
+<div class="alert alert-soft alert-info mb-5 flex items-start gap-3 text-sm"><span class="icon-[tabler--info-circle] size-5 shrink-0"></span>
+  <div>
+    <b>Standart reja</b> — lavozim normasi stavkaga ko'paytirilgan (masalan, 0.5 stavkada 2 → 1). Katakni bo'sh qoldirsangiz standart reja ishlatiladi.
+    <b>Individual reja</b> kiritilsa, standart o'rniga shu son olinadi; <kbd class="kbd kbd-sm">0</kbd> — shu tur bo'yicha reja yo'q.
+  </div>
+</div>
+<form method="post">{% csrf_token %}
+<div class="card">
+  <div class="overflow-x-auto">
+  <table class="table table-sm">
+    <thead><tr><th>Faoliyat turi</th><th class="text-center">Lavozim normasi</th><th class="text-center">Standart reja</th><th class="w-32 text-center">Individual reja</th><th class="min-w-48">Izoh (sabab)</th></tr></thead>
+    <tbody>
+    {% for code, label in groups %}
+      <tr class="group-row"><td colspan="5">{{ label }}</td></tr>
+      {% for r in rows %}{% if r.category.group == code %}
+      <tr class="row-hover">
+        <td class="min-w-60 whitespace-normal"><span title="{{ r.category.name }}">{{ r.category.short_name }}</span> <span class="text-base-content/50 text-xs">({{ r.category.unit }})</span></td>
+        <td class="max-w-36 text-center text-sm whitespace-normal">{% if r.norm %}{{ r.norm.display }}{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+        <td class="max-w-36 text-center text-sm whitespace-normal" title="{{ r.base_title }}">{{ r.base_display|default:"—" }}</td>
+        <td><input class="input input-sm text-center{% if r.error %} is-invalid{% endif %}" name="v_{{ r.category.pk }}" inputmode="decimal"
+                   value="{% if r.error %}{{ r.error }}{% elif r.individual %}{{ r.individual.value|num }}{% endif %}" placeholder="—" aria-label="{{ r.category.short_name }} individual reja"></td>
+        <td><input class="input input-sm" name="c_{{ r.category.pk }}" maxlength="255" value="{{ r.individual.comment|default:'' }}" placeholder="sabab (ixtiyoriy)" aria-label="Izoh"></td>
+      </tr>
+      {% endif %}{% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<div class="mt-5 flex gap-2"><button class="btn btn-primary">Saqlash</button><a class="btn btn-soft btn-secondary" href="{% url 'teacher_detail' teacher.pk %}">Bekor qilish</a></div>
+</form>
+{% endblock %}

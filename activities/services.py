@@ -1,13 +1,40 @@
-"""Reja bajarilishini hisoblash."""
+"""Reja bajarilishini hisoblash.
+
+Har bir o'qituvchi va faoliyat turi uchun reja quyidagi tartibda aniqlanadi:
+  1. Mudir belgilagan individual reja (IndividualNorm) bo'lsa — o'shasi;
+  2. aks holda lavozim normasi (PlanNorm) × stavka; natija butun songa yaxlitlanadi
+     (0.5 dan yuqorisi yuqoriga), lekin norma bor bo'lsa kamida 1;
+  3. ikkalasi ham bo'lmasa — reja yo'q.
+"""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Count, Sum
 
 from accounts.models import Role, User
 
-from .models import Activity, AcademicYear, Category, Group, PlanNorm, Status
+from .models import Activity, AcademicYear, Category, Group, IndividualNorm, PlanNorm, Status
+
+ONE = Decimal(1)
+
+
+def fmt_num(v):
+    if v is None:
+        return ""
+    v = Decimal(v)
+    return str(v.quantize(ONE)) if v == v.to_integral() else f"{v.normalize():f}"
+
+
+def scale_by_rate(value, rate):
+    """Lavozim normasini stavkaga moslaydi."""
+    if value is None or value <= 0:
+        return None
+    rate = Decimal(rate) if rate is not None else ONE
+    if rate <= 0 or rate == ONE:
+        return value
+    scaled = (value * rate).quantize(ONE, rounding=ROUND_HALF_UP)
+    return max(scaled, ONE)
 
 
 @dataclass
@@ -18,6 +45,10 @@ class Row:
     done: Decimal
     pending: int
     percent: int | None
+    plan_display: str = ""
+    plan_title: str = ""
+    plan_source: str = ""  # "norm" | "rate" | "individual" | ""
+    individual: IndividualNorm | None = None
 
 
 @dataclass
@@ -33,14 +64,34 @@ def _avg(values):
     return round(sum(values) / len(values)) if values else None
 
 
-def _build_rows(categories, norms, done, pending):
+def resolve_plan(norm, rate, individual):
+    """(plan, display, title, source) qaytaradi."""
+    if individual is not None:
+        plan = individual.value if individual.value and individual.value > 0 else None
+        title = "Individual reja (mudir belgilagan)"
+        if individual.comment:
+            title += f": {individual.comment}"
+        return plan, (fmt_num(plan) if plan else "0"), title, "individual"
+    base = norm.value if norm and norm.value else None
+    if norm is None:
+        return None, "", "", ""
+    plan = scale_by_rate(base, rate)
+    if plan is not None and plan != base:
+        title = f"Lavozim rejasi {norm.display}, {fmt_num(rate)} stavka bo'yicha"
+        return plan, fmt_num(plan), title, "rate"
+    return plan, norm.display, norm.text, "norm"
+
+
+def _build_rows(categories, norms, done, pending, rate=ONE, overrides=None):
+    overrides = overrides or {}
     rows = []
     for cat in categories:
         norm = norms.get(cat.id)
-        plan = norm.value if norm and norm.value else None  # 0 yoki bo'sh = reja yo'q
+        ind = overrides.get(cat.id)
+        plan, display, title, source = resolve_plan(norm, rate, ind)
         d = done.get(cat.id) or Decimal(0)
         pct = min(100, int(round(d / plan * 100))) if plan else None
-        rows.append(Row(cat, norm, plan, d, pending.get(cat.id, 0), pct))
+        rows.append(Row(cat, norm, plan, d, pending.get(cat.id, 0), pct, display, title, source, ind))
     return rows
 
 
@@ -61,6 +112,26 @@ def active_categories():
     return list(Category.objects.filter(is_active=True))
 
 
+def credited_activities(year, users=None):
+    """O'qituvchiga yoziladigan ishlar: (user_id, Activity qatori) juftliklari uchun asos queryset."""
+    qs = Activity.objects.filter(year=year)
+    if users is not None:
+        qs = qs.filter(user__in=users)
+    return qs
+
+
+def _aggregate(year, users):
+    """{user_id: {category_id: done}}, {user_id: {category_id: pending_count}}"""
+    done = defaultdict(dict)
+    pending = defaultdict(dict)
+    base = credited_activities(year, users)
+    for r in base.filter(status=Status.APPROVED).values("user", "category").annotate(s=Sum("quantity")):
+        done[r["user"]][r["category"]] = r["s"]
+    for r in base.filter(status=Status.PENDING).values("user", "category").annotate(c=Count("id")):
+        pending[r["user"]][r["category"]] = r["c"]
+    return done, pending
+
+
 def user_progress(user, year: AcademicYear | None):
     cats = active_categories()
     if not year:
@@ -68,12 +139,9 @@ def user_progress(user, year: AcademicYear | None):
     norms = {}
     if user.position:
         norms = {n.category_id: n for n in PlanNorm.objects.filter(year=year, position=user.position)}
-    qs = Activity.objects.filter(user=user, year=year)
-    done = {r["category"]: r["s"] for r in
-            qs.filter(status=Status.APPROVED).values("category").annotate(s=Sum("quantity"))}
-    pending = {r["category"]: r["c"] for r in
-               qs.filter(status=Status.PENDING).values("category").annotate(c=Count("id"))}
-    return _summary(_build_rows(cats, norms, done, pending))
+    overrides = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=user)}
+    done, pending = _aggregate(year, [user])
+    return _summary(_build_rows(cats, norms, done[user.id], pending[user.id], user.rate, overrides))
 
 
 def teachers_queryset():
@@ -85,19 +153,17 @@ def kafedra_progress(year, users=None):
     users = list(users if users is not None else teachers_queryset())
     cats = active_categories()
     norms = defaultdict(dict)
-    done = defaultdict(dict)
-    pending = defaultdict(dict)
+    overrides = defaultdict(dict)
+    done, pending = defaultdict(dict), defaultdict(dict)
     if year:
         for n in PlanNorm.objects.filter(year=year):
             norms[n.position][n.category_id] = n
-        base = Activity.objects.filter(year=year, user__in=users)
-        for r in base.filter(status=Status.APPROVED).values("user", "category").annotate(s=Sum("quantity")):
-            done[r["user"]][r["category"]] = r["s"]
-        for r in base.filter(status=Status.PENDING).values("user", "category").annotate(c=Count("id")):
-            pending[r["user"]][r["category"]] = r["c"]
+        for o in IndividualNorm.objects.filter(year=year, user__in=users):
+            overrides[o.user_id][o.category_id] = o
+        done, pending = _aggregate(year, users)
     results = []
     for u in users:
-        rows = _build_rows(cats, norms.get(u.position, {}), done[u.id], pending[u.id])
+        rows = _build_rows(cats, norms.get(u.position, {}), done[u.id], pending[u.id], u.rate, overrides[u.id])
         s = _summary(rows)
         s["user"] = u
         s["approved"] = sum(1 for r in rows if r.done)

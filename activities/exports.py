@@ -78,7 +78,7 @@ def kafedra_xlsx(year, cats, results):
         by_cat = {r.category.id: r for r in res["rows"]}
         for c in cats:
             r = by_cat.get(c.id)
-            ws.cell(row, col, (r.norm.display if r and r.norm else None))
+            ws.cell(row, col, (r.plan_display if r and r.plan_display else None))
             ws.cell(row, col + 1, _num(r.done) if r and r.done else None)
             if r and r.plan and r.done >= r.plan:
                 ws.cell(row, col + 1).fill = PatternFill("solid", fgColor="C6EFCE")
@@ -120,7 +120,7 @@ def teacher_xlsx(teacher, year, progress, activities):
     row = 5
     for r in progress["rows"]:
         vals = [labels[r.category.group], r.category.name, r.category.unit,
-                r.norm.display if r.norm else None, _num(r.done) if r.done else None, r.percent, r.pending or None]
+                r.plan_display or None, _num(r.done) if r.done else None, r.percent, r.pending or None]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(row, i, v)
             c.border = BORDER
