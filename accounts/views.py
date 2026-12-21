@@ -2,9 +2,10 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from . import importer
 from .decorators import role_required
 from .forms import AdminSetPasswordForm, ProfileForm, UserAdminForm
 from .models import Role, User
@@ -94,3 +95,39 @@ def user_set_password(request, pk):
         messages.success(request, f"{obj.full_name} uchun yangi parol o'rnatildi.")
         return redirect("user_list")
     return render(request, "accounts/password_set.html", {"form": form, "obj": obj})
+
+
+@role_required()
+def user_import(request):
+    results = None
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        if not f or not f.name.lower().endswith(".xlsx"):
+            messages.error(request, "Excel (.xlsx) faylni tanlang.")
+        elif f.size > 5 * 1024 * 1024:
+            messages.error(request, "Fayl hajmi 5 MB dan oshmasin.")
+        else:
+            try:
+                results = importer.import_users(f)
+            except ValueError as e:
+                messages.error(request, str(e))
+            else:
+                ok = sum(1 for r in results if r["ok"])
+                bad = len(results) - ok
+                if ok:
+                    messages.success(request, f"{ok} ta foydalanuvchi qo'shildi.")
+                if bad:
+                    messages.warning(request, f"{bad} ta qator xato sababli qo'shilmadi — quyidagi jadvalga qarang.")
+    resp = render(request, "accounts/user_import.html", {
+        "results": results, "has_passwords": bool(results and any(r["password"] for r in results)),
+    })
+    resp["Cache-Control"] = "no-store"  # sahifada parollar bo'lishi mumkin
+    return resp
+
+
+@role_required()
+def user_import_template(request):
+    resp = HttpResponse(importer.build_template(),
+                        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = 'attachment; filename="oqituvchilar_shablon.xlsx"'
+    return resp

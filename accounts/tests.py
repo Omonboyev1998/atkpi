@@ -122,3 +122,59 @@ class DocumentTests(TestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
         self.assertEqual(self.client.get(reverse("doc_create", args=[self.po.pk, "nomalum"])).status_code, 404)
+
+
+class ImportTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user("adm", password="x", role=Role.ADMIN)
+        User.objects.create_user("band.login", password="x", role=Role.PO)
+
+    def _xlsx(self, rows):
+        from io import BytesIO
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["Familiya*", "Ism*", "Otasining ismi", "Lavozim*", "Rol", "Stavka", "Ilmiy daraja",
+                   "Ilmiy unvon", "Telefon", "Email", "Login", "Parol"])
+        for r in rows:
+            ws.append(r)
+        buf = BytesIO()
+        wb.save(buf)
+        return SimpleUploadedFile("t.xlsx", buf.getvalue())
+
+    def test_template_and_import(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("user_import_template"))
+        self.assertEqual(r.status_code, 200)
+        f = self._xlsx([
+            ["Gʻulomov", "Oybek", "Ergashevich", "Dotsent", "", "0,5", "PhD", "Dotsent", "", "", "", ""],
+            ["Aliyeva", "Dilnoza", "", "Katta o‘qituvchi", "Kafedra mudiri", 1, "", "", "", "", "", "Kuchli-parol-2026"],
+            ["Xato", "", "", "Professor", "", "", "", "", "", "", "", ""],          # ism yo'q
+            ["Noma'lum", "Lavozim", "", "Laborant", "", "", "", "", "", "", "", ""],  # lavozim noto'g'ri
+            ["Band", "Login", "", "Assistent", "", "", "", "", "", "", "band.login", ""],
+            [None, None, None, None, None, None, None, None, None, None, None, None],  # bo'sh qator
+        ])
+        r = self.client.post(reverse("user_import"), {"file": f})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Cache-Control"], "no-store")
+        res = r.context["results"]
+        self.assertEqual([x["ok"] for x in res], [True, True, False, False, False])
+        u = User.objects.get(username="gulomov.o")
+        self.assertEqual(u.last_name, "Gʻulomov")  # imlo o'zgarmaydi
+        self.assertEqual((u.position, u.role, str(u.rate), u.academic_degree, u.academic_title),
+                         ("dotsent", "po", "0.50", "phd", "dotsent"))
+        self.assertTrue(u.check_password(res[0]["password"]))
+        m = User.objects.get(username="aliyeva.d")
+        self.assertEqual(m.role, "mudir")
+        self.assertTrue(m.check_password("Kuchli-parol-2026"))
+        self.assertEqual(res[1]["password"], "")  # fayldagi parol ko'rsatilmaydi
+        self.assertIn("band", res[4]["message"])
+
+    def test_wrong_file(self):
+        self.client.force_login(self.admin)
+        r = self.client.post(reverse("user_import"), {"file": SimpleUploadedFile("t.xlsx", b"not excel")})
+        self.assertContains(r, "Faylni o")
+        po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT)
+        self.client.force_login(po)
+        self.assertEqual(self.client.get(reverse("user_import")).status_code, 403)

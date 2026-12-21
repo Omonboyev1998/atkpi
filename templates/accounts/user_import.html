@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}O'qituvchilarni import qilish{% endblock %}
+{% block crumbs %}Foydalanuvchilar / Excel'dan import{% endblock %}
+{% block content %}
+<h1 class="mb-5 text-2xl font-semibold">O'qituvchilarni Excel'dan import qilish</h1>
+
+{% if results %}
+<div class="card mb-6">
+  <div class="card-header flex flex-wrap items-center gap-2">
+    <h2 class="card-title">Natija</h2>
+    {% if has_passwords %}<button type="button" class="btn btn-success btn-sm ms-auto" id="dlCsv"><span class="icon-[tabler--download] size-4"></span>Login va parollarni yuklab olish</button>{% endif %}
+  </div>
+  {% if has_passwords %}
+  <div class="px-6 pb-3"><div class="alert alert-soft alert-warning flex items-start gap-3 text-sm"><span class="icon-[tabler--alert-triangle] size-5 shrink-0"></span>
+    <span>Yaratilgan parollar <b>faqat hozir</b> ko'rsatiladi va hech qayerda saqlanmaydi. Ro'yxatni yuklab oling va har bir o'qituvchiga shaxsan bering. Kirgandan keyin ular parolni o'zgartirishi kerak.</span></div></div>
+  {% endif %}
+  <div class="overflow-x-auto">
+    <table class="table table-sm" id="resultTable">
+      <thead><tr><th>Qator</th><th>F.I.Sh.</th><th>Login</th><th>Parol</th><th>Holati</th></tr></thead>
+      <tbody>
+      {% for r in results %}
+        <tr class="{% if not r.ok %}bg-error/5{% endif %}">
+          <td>{{ r.row }}</td><td>{{ r.name|default:"—" }}</td>
+          <td><code>{{ r.username }}</code></td>
+          <td>{% if r.password %}<code class="font-semibold">{{ r.password }}</code>{% endif %}</td>
+          <td>{% if r.ok %}<span class="badge badge-soft badge-success badge-sm">{{ r.message }}</span>{% else %}<span class="text-error text-sm">{{ r.message }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="card"><div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="space-y-4">{% csrf_token %}
+      <div>
+        <label class="label-text" for="importFile">Excel fayl (.xlsx)</label>
+        <input type="file" name="file" id="importFile" accept=".xlsx" class="input" required>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-primary"><span class="icon-[tabler--file-upload] size-5"></span>Import qilish</button>
+        <a class="btn btn-soft btn-success" href="{% url 'user_import_template' %}"><span class="icon-[tabler--download] size-5"></span>Shablonni yuklab olish</a>
+        <a class="btn btn-soft btn-secondary" href="{% url 'user_list' %}">Ortga</a>
+      </div>
+    </form>
+  </div></div>
+  <div class="alert alert-soft alert-info flex items-start gap-3">
+    <span class="icon-[tabler--info-circle] size-5 shrink-0"></span>
+    <div class="text-sm">
+      <div class="font-semibold">Qanday ishlaydi</div>
+      <ul class="mt-2 list-disc space-y-1 ps-5">
+        <li>Shablonni yuklab oling: <b>Familiya, Ism, Lavozim</b> majburiy; Rol, Stavka, Ilmiy daraja/unvon ro'yxatdan tanlanadi.</li>
+        <li><b>Login</b> bo'sh bo'lsa familiya va ism bosh harfidan yasaladi (masalan, <code>aliyeva.d</code>).</li>
+        <li><b>Parol</b> bo'sh bo'lsa tasodifiy kuchli parol yaratiladi.</li>
+        <li>Xatoli qatorlar o'tkazib yuboriladi, qolganlari qo'shiladi. Band loginlar qayta yaratilmaydi.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if has_passwords %}
+<script>
+document.getElementById('dlCsv').addEventListener('click', function () {
+  var rows = [['Qator', 'F.I.Sh.', 'Login', 'Parol', 'Holati']];
+  document.querySelectorAll('#resultTable tbody tr').forEach(function (tr) {
+    rows.push(Array.from(tr.cells).map(function (td) { return td.textContent.trim(); }));
+  });
+  var csv = '\ufeff' + rows.map(function (r) {
+    return r.map(function (v) { return '"' + v.replace(/"/g, '""') + '"'; }).join(';');
+  }).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'oqituvchilar_login_parol.csv';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+});
+</script>
+{% endif %}
+{% endblock %}
