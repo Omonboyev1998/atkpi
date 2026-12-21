@@ -34,6 +34,9 @@ services:
         sync: false
       - key: TELEGRAM_BOT_USERNAME
         sync: false
+      # Hujjatdan AI bilan ma'lumot ajratish (ixtiyoriy): console.anthropic.com API kaliti
+      - key: ANTHROPIC_API_KEY
+        sync: false
       # Birinchi administrator (build vaqtida bir marta yaratiladi)
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false

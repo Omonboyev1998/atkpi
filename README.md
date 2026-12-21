@@ -66,6 +66,19 @@ Testlar: `python manage.py test`
 Xabarlar: mudirga — yangi yoki qayta yuborilgan ish; o'qituvchi va hammualliflarga — ish tasdiqlandi/rad etildi (izoh bilan).
 Bot `/stop` buyrug'i bilan o'chiriladi.
 
+## Hujjatdan ma'lumot ajratish (AI)
+
+Ish yuklash formasida fayl tanlangach **Hujjatdan to'ldirish** tugmasi bo'sh maydonlarni to'ldiradi
+(nomi, nashr joyi, sana, DOI havolasi, hammualliflar, faoliyat turi). Natijani foydalanuvchi tekshirib yuboradi.
+
+* `ANTHROPIC_API_KEY` berilgan bo'lsa — PDF yoki rasm (skan ham) Claude modeliga yuboriladi
+  (`ANTHROPIC_MODEL`, standart `claude-haiku-5-5`). Kalit: https://console.anthropic.com
+* Kalit bo'lmasa — PDF matni ajratiladi, DOI topilsa ma'lumot Crossref (api.crossref.org) bazasidan olinadi,
+  faoliyat turi kalit so'zlar bo'yicha taxmin qilinadi.
+
+> AI yoqilganda hujjat nusxasi tahlil uchun Anthropic serverlariga yuboriladi. Faqat ish hujjatlari (maqola,
+> sertifikat) uchun ishlatiladi; shaxsiy hujjatlar (ID karta) hech qachon yuborilmaydi.
+
 ## Dizayn (FlyonUI) ni o'zgartirish
 
 Tayyor CSS `static/css/app.css` faylida, shuning uchun loyihani ishga tushirish uchun Node.js **kerak emas**.

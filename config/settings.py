@@ -137,6 +137,10 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
 TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
 
+# Hujjatdan ma'lumot ajratish uchun Claude API (ixtiyoriy)
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5").strip()
+
 # Sayt nomlari (interfeysda ko'rinadi)
 SITE_TITLE = os.environ.get("SITE_TITLE", "Kafedra faoliyati")
 KAFEDRA_NAME = os.environ.get("KAFEDRA_NAME", "Kafedra")

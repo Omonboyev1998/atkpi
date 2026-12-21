@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("ishlar/", views.activity_list, name="activity_list"),
     path("ishlar/yangi/", views.activity_create, name="activity_create"),
+    path("ishlar/tahlil/", views.activity_extract, name="activity_extract"),
     path("ishlar/<int:pk>/", views.activity_detail, name="activity_detail"),
     path("ishlar/<int:pk>/tahrirlash/", views.activity_edit, name="activity_edit"),
     path("ishlar/<int:pk>/ochirish/", views.activity_delete, name="activity_delete"),

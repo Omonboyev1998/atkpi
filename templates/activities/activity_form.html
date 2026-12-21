@@ -54,6 +54,14 @@
           <p class="helper-text mt-1 text-sm">{{ f.help_text }}{% if obj and obj.file %} Yangi fayl tanlasangiz eskisi almashtiriladi.{% endif %}</p>
           {% for e in f.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
         {% endwith %}
+        <button type="button" id="extractBtn" class="btn btn-soft btn-accent btn-block mt-4" disabled
+                data-url="{% url 'activity_extract' %}">
+          <span class="icon-[tabler--sparkles] size-5" id="extractIcon"></span>
+          <span class="loading loading-spinner loading-sm hidden" id="extractSpin"></span>
+          {% if ai_enabled %}Hujjatdan AI bilan to'ldirish{% else %}Hujjatdan to'ldirish{% endif %}
+        </button>
+        <p class="helper-text mt-1 text-xs">PDF{% if ai_enabled %} yoki rasm{% endif %} tanlang — nom, nashr joyi, sana, DOI va hammualliflar bo'sh maydonlarga yoziladi.</p>
+        <div id="extractMsg" class="mt-3 hidden text-sm"></div>
       </div>
     </div>
     <button class="btn btn-primary btn-block"><span class="icon-[tabler--send] size-5"></span>{% if obj %}Saqlash va qayta yuborish{% else %}Yuklash va tasdiqlashga yuborish{% endif %}</button>
@@ -75,6 +83,49 @@
     if (unit) unit.textContent = h ? '(' + h.unit + ')' : '';
   }
   sel.addEventListener('change', update); update();
+
+  // --- Hujjatdan to'ldirish
+  const fileInput = document.getElementById('id_file'), btn = document.getElementById('extractBtn');
+  const msg = document.getElementById('extractMsg'), spin = document.getElementById('extractSpin'), icon = document.getElementById('extractIcon');
+  const allowed = {{ ai_enabled|yesno:"true,false" }} ? /\.(pdf|jpe?g|png)$/i : /\.pdf$/i;
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const LABELS = { title: 'nomi', source: 'nashr joyi', date: 'sana', link: 'havola', co_authors: 'hammualliflar', category: 'faoliyat turi' };
+  function showMsg(kind, html) { msg.className = 'mt-3 text-sm alert alert-soft alert-' + kind; msg.innerHTML = html; }
+  fileInput.addEventListener('change', function () {
+    const f = fileInput.files[0];
+    btn.disabled = !(f && allowed.test(f.name));
+    msg.className = 'hidden';
+  });
+  btn.addEventListener('click', function () {
+    const f = fileInput.files[0]; if (!f) return;
+    const fd = new FormData(); fd.append('file', f); fd.append('csrfmiddlewaretoken', csrf);
+    btn.disabled = true; spin.classList.remove('hidden'); icon.classList.add('hidden');
+    showMsg('info', 'Hujjat o\'qilmoqda...');
+    fetch(btn.dataset.url, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        const filled = [];
+        const fields = data.fields || {};
+        Object.keys(LABELS).forEach(function (key) {
+          if (!(key in fields)) return;
+          const el = document.getElementById('id_' + key);
+          // Bo'sh maydonlar to'ldiriladi; sana esa standart (bugungi) qiymatda bo'lsa ham almashtiriladi.
+          const isDefaultDate = key === 'date' && el.value === el.defaultValue;
+          if (!el || (el.value && !isDefaultDate)) return;
+          el.value = fields[key];
+          el.classList.add('is-valid');
+          el.dispatchEvent(new Event('change'));
+          filled.push(LABELS[key]);
+        });
+        const esc = function (s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+        let html = esc(data.message || '');
+        if (filled.length) html += '<br><b>To\'ldirildi:</b> ' + filled.join(', ') + '.';
+        else if (data.ok) html += '<br>Bo\'sh maydon qolmagan — hech narsa o\'zgartirilmadi.';
+        showMsg(data.ok ? 'success' : 'warning', html);
+      })
+      .catch(function () { showMsg('error', 'Hujjatni tahlil qilib bo\'lmadi. Maydonlarni qo\'lda to\'ldiring.'); })
+      .finally(function () { btn.disabled = false; spin.classList.add('hidden'); icon.classList.remove('hidden'); });
+  });
 
   const list = document.getElementById('coList'), filter = document.getElementById('coFilter'), count = document.getElementById('coCount');
   function recount() { count.textContent = list.querySelectorAll('input:checked').length; }

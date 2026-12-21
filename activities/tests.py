@@ -378,3 +378,80 @@ class PdfReportTests(TestCase):
         self.assertEqual(self.client.get(reverse("report_pdf")).status_code, 403)
         self.client.force_login(self.po2)
         self.assertEqual(self.client.get(reverse("teacher_pdf", args=[self.po.pk])).status_code, 403)
+
+
+class ExtractTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT)
+
+    def _pdf(self, lines):
+        from io import BytesIO
+        from reportlab.pdfgen import canvas
+        buf = BytesIO()
+        c = canvas.Canvas(buf)
+        y = 780
+        for line in lines:
+            c.drawString(60, y, line)
+            y -= 20
+        c.save()
+        return buf.getvalue()
+
+    def _post(self, raw, name="m.pdf"):
+        self.client.force_login(self.po)
+        return self.client.post(reverse("activity_extract"),
+                                {"file": SimpleUploadedFile(name, raw, content_type="application/pdf")}).json()
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_text_and_crossref(self):
+        from unittest import mock
+        from . import extract
+        raw = self._pdf(["Proceedings of the International Conference on AI", "",
+                         "Deep learning methods for crop disease detection",
+                         "DOI: 10.1234/abcd.2026.001", "Published 12.05.2026"])
+        with mock.patch.object(extract, "crossref", return_value={}) as cr:
+            data = self._post(raw)
+        cr.assert_called_once_with("10.1234/abcd.2026.001")
+        f = data["fields"]
+        self.assertEqual(data["method"], "matn")
+        self.assertEqual(f["date"], "2026-05-12")
+        self.assertEqual(f["title"], "Deep learning methods for crop disease detection")
+        self.assertEqual(f["source"], "Proceedings of the International Conference on AI")
+        self.assertEqual(f["link"], "https://doi.org/10.1234/abcd.2026.001")
+        self.assertEqual(f["category"], Category.objects.get(code="IL03").pk)
+        with mock.patch.object(extract, "crossref", return_value={
+                "title": "Official title", "source": "AI Journal", "date": "2026-03-01", "co_authors": "Doe J, Roe R"}):
+            data = self._post(raw)
+        self.assertEqual(data["method"], "crossref")
+        self.assertEqual((data["fields"]["title"], data["fields"]["source"]), ("Official title", "AI Journal"))
+
+    @override_settings(ANTHROPIC_API_KEY="test-key")
+    def test_claude_result_is_sanitised(self):
+        from unittest import mock
+        from . import extract
+        fake = {"title": "  Sun'iy  intellekt ", "source": "OAK jurnali", "date": "2026-13-40", "doi": "not a doi",
+                "url": "javascript:alert(1)", "co_authors": "A, B", "category_code": "IL02"}
+        with mock.patch.object(extract, "ask_claude", return_value=fake) as ask:
+            data = self._post(b"\x89PNG fake", name="scan.png")
+        self.assertTrue(ask.called)
+        f = data["fields"]
+        self.assertEqual(data["method"], "ai")
+        self.assertEqual(f["title"], "Sun'iy intellekt")
+        self.assertNotIn("date", f)      # noto'g'ri sana tashlab yuboriladi
+        self.assertNotIn("link", f)      # xavfli havola tashlab yuboriladi
+        self.assertEqual(f["category"], Category.objects.get(code="IL02").pk)
+        # API xatosi bo'lsa matn usuliga qaytadi
+        with mock.patch.object(extract, "ask_claude", side_effect=ValueError("x")):
+            data = self._post(self._pdf(["Darslik: Algoritmlar asoslari"]))
+        self.assertEqual(data["method"], "matn")
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_rejects_other_types_and_anonymous(self):
+        self.client.force_login(self.po)
+        r = self.client.post(reverse("activity_extract"), {"file": SimpleUploadedFile("a.docx", b"PK")}).json()
+        self.assertFalse(r["ok"])
+        r = self.client.post(reverse("activity_extract"), {"file": SimpleUploadedFile("a.png", b"\x89PNG")}).json()
+        self.assertIn("sozlanmagan", r["message"])
+        self.client.logout()
+        self.assertEqual(self.client.post(reverse("activity_extract")).status_code, 302)

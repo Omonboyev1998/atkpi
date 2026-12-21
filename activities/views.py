@@ -1,4 +1,5 @@
 import mimetypes
+from pathlib import Path
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -7,7 +8,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404
+from django.conf import settings
+from django.http import FileResponse, Http404, JsonResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +20,7 @@ from accounts import telegram
 from accounts.documents import document_sections
 from accounts.models import LanguageCertificate, Position, Role, User
 
-from . import exports, pdf
+from . import exports, extract, pdf
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
 from .models import Activity, Category, Group, IndividualNorm, PlanNorm, Status
@@ -116,6 +119,7 @@ def activity_create(request):
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
         "form": form, "year": year, "hints": _category_hints(), "title": "Yangi ish yuklash",
+        "ai_enabled": extract.ai_enabled(),
     })
 
 
@@ -142,6 +146,7 @@ def activity_edit(request, pk):
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
         "form": form, "year": obj.year, "hints": _category_hints(), "title": "Ishni tahrirlash", "obj": obj,
+        "ai_enabled": extract.ai_enabled(),
     })
 
 
@@ -197,6 +202,22 @@ def activity_file(request, pk):
     ctype = mimetypes.guess_type(obj.file.name)[0] or "application/octet-stream"
     as_attachment = obj.file_ext not in INLINE_TYPES or request.GET.get("download") == "1"
     return FileResponse(fh, as_attachment=as_attachment, filename=name, content_type=ctype)
+
+
+@teacher_required
+@require_POST
+def activity_extract(request):
+    """Yuklangan hujjatdan forma maydonlarini to'ldirish uchun ma'lumot (JSON)."""
+    f = request.FILES.get("file")
+    if not f:
+        return JsonResponse({"ok": False, "message": "Fayl tanlanmagan."}, status=400)
+    ext = Path(f.name).suffix.lower()
+    if ext not in {".pdf", ".jpg", ".jpeg", ".png"}:
+        return JsonResponse({"ok": False, "message": "Faqat PDF, JPG yoki PNG fayldan ma'lumot olish mumkin."})
+    if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
+        return JsonResponse({"ok": False, "message": f"Fayl {settings.MAX_UPLOAD_MB} MB dan katta."})
+    result = extract.extract(f.read(), f.name, f.content_type or "")
+    return JsonResponse({"ok": bool(result["fields"]), **result})
 
 
 def _category_hints():
