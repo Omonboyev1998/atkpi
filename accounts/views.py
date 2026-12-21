@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
@@ -29,7 +30,11 @@ def profile_edit(request):
         form.save()
         messages.success(request, "Profil ma'lumotlari saqlandi.")
         return redirect("profile")
-    return render(request, "accounts/profile_form.html", {"form": form, "sections": PROFILE_SECTIONS})
+    return render(request, "accounts/profile_form.html", {
+        "form": form, "sections": PROFILE_SECTIONS,
+        "telegram_enabled": bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_BOT_USERNAME),
+        "telegram_bot": settings.TELEGRAM_BOT_USERNAME,
+    })
 
 
 @login_required

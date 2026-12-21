@@ -132,6 +132,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Hujjat (PDF) ko'rinishi o'z sahifamizdagi iframe ichida ochiladi — faqat shu sayt ichida ruxsat.
 X_FRAME_OPTIONS = "SAMEORIGIN"
 
+# Telegram bildirishnomalari (ixtiyoriy)
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
 # Sayt nomlari (interfeysda ko'rinadi)
 SITE_TITLE = os.environ.get("SITE_TITLE", "Kafedra faoliyati")
 KAFEDRA_NAME = os.environ.get("KAFEDRA_NAME", "Kafedra")

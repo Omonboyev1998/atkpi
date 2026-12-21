@@ -29,6 +29,11 @@ services:
         value: Kafedra
       - key: SITE_TITLE
         value: Kafedra faoliyati
+      # Telegram bildirishnomalari (ixtiyoriy): @BotFather tokeni va bot nomi
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
       # Birinchi administrator (build vaqtida bir marta yaratiladi)
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false

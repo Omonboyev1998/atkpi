@@ -90,6 +90,10 @@ class User(AbstractUser):
 
     bio = models.TextField("Qo'shimcha ma'lumot", blank=True)
 
+    # Telegram bildirishnomalari
+    telegram_chat_id = models.CharField("Telegram chat ID", max_length=32, blank=True, editable=False)
+    telegram_link_token = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
+
     class Meta:
         ordering = ["last_name", "first_name"]
         verbose_name = "Foydalanuvchi"

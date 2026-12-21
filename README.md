@@ -55,6 +55,17 @@ Bu `admin`, `mudir`, `po1`, `po2`, `po3` foydalanuvchilarini va namunaviy ishlar
 
 Testlar: `python manage.py test`
 
+## Telegram bildirishnomalari (ixtiyoriy)
+
+1. Telegram'da [@BotFather](https://t.me/BotFather) → `/newbot` → bot nomi va username (masalan `kafedra_atkpi_bot`).
+2. Render → **kafedra → Environment**: `TELEGRAM_BOT_TOKEN` (BotFather bergan token) va
+   `TELEGRAM_BOT_USERNAME` (`@`siz) qo'shing → **Save, rebuild, and deploy**.
+   Build vaqtida webhook avtomatik o'rnatiladi (logda `Telegram webhook o'rnatildi`).
+3. Har bir foydalanuvchi: **Profil → Telegram'ni ulash** → Telegram'da **Start**.
+
+Xabarlar: mudirga — yangi yoki qayta yuborilgan ish; o'qituvchi va hammualliflarga — ish tasdiqlandi/rad etildi (izoh bilan).
+Bot `/stop` buyrug'i bilan o'chiriladi.
+
 ## Dizayn (FlyonUI) ni o'zgartirish
 
 Tayyor CSS `static/css/app.css` faylida, shuning uchun loyihani ishga tushirish uchun Node.js **kerak emas**.

@@ -1,11 +1,14 @@
 from django.urls import path
 
-from . import documents, views
+from . import documents, telegram, views
 
 urlpatterns = [
     path("profil/", views.profile, name="profile"),
     path("profil/tahrirlash/", views.profile_edit, name="profile_edit"),
     path("profil/hujjatlar/", documents.documents, name="my_documents"),
+    path("profil/telegram/ulash/", telegram.connect, name="telegram_connect"),
+    path("profil/telegram/uzish/", telegram.disconnect, name="telegram_disconnect"),
+    path("telegram/webhook/<str:secret>/", telegram.webhook, name="telegram_webhook"),
     path("foydalanuvchilar/<int:pk>/rasm/", views.user_photo, name="user_photo"),
     path("foydalanuvchilar/", views.user_list, name="user_list"),
     path("foydalanuvchilar/yangi/", views.user_create, name="user_create"),

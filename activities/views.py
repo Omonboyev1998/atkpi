@@ -9,9 +9,11 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.decorators import role_required, teacher_required
+from accounts import telegram
 from accounts.documents import document_sections
 from accounts.models import LanguageCertificate, Position, Role, User
 
@@ -103,6 +105,7 @@ def activity_create(request):
         obj.save()
         form.save_m2m()
         obj.co_users.remove(obj.user)
+        telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])))
         messages.success(request, "Ish yuklandi va kafedra mudiri tasdig'iga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
@@ -127,6 +130,8 @@ def activity_edit(request, pk):
         obj.save()
         form.save_m2m()
         obj.co_users.remove(obj.user)
+        telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])),
+                                     resubmitted=True)
         messages.success(request, "O'zgarishlar saqlandi va qayta tasdiqlashga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
@@ -163,6 +168,7 @@ def activity_detail(request, pk):
             obj.reviewed_by = request.user
             obj.reviewed_at = timezone.now()
             obj.save(update_fields=["status", "review_comment", "reviewed_by", "reviewed_at", "updated_at"])
+            telegram.notify_reviewed(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])))
             messages.success(request, "Ish tasdiqlandi." if approve else "Ish rad etildi.")
             nxt = _next_pending(request.user, exclude=obj.pk)
             return redirect("activity_detail", pk=nxt.pk) if nxt and request.POST.get("next") else redirect("review_queue")
