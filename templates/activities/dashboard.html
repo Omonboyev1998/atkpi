@@ -17,6 +17,12 @@
     {% if request.user.is_admin_role %}Serverda <code class="kbd kbd-sm">python manage.py seed_shir</code> buyrug'ini bajaring yoki <a class="link" href="{% url 'admin:activities_academicyear_add' %}">o'quv yilini yarating</a>, so'ng <a class="link" href="{% url 'plan_import' %}">rejani Excel'dan import qiling</a>.{% else %}Administratorga murojaat qiling.{% endif %}</div></div>
 {% endif %}
 
+{% if revision_items %}
+  <div class="alert alert-soft alert-info mb-6 flex items-start gap-3"><span class="icon-[tabler--arrow-back-up] size-5 shrink-0"></span>
+    <div><span class="font-semibold">{{ revision_items|length }} ta ish tuzatishga qaytarilgan:</span>
+      {% for a in revision_items %}<a class="link" href="{% url 'activity_edit' a.pk %}">{{ a.title|truncatechars:50 }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div></div>
+{% endif %}
+
 {% if expiring_certs %}
   <div class="alert alert-soft alert-warning mb-6 flex items-start gap-3"><span class="icon-[tabler--language] size-5 shrink-0"></span>
     <div><span class="font-semibold">Til sertifikati muddati:</span>

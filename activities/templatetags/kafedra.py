@@ -22,7 +22,7 @@ def num(value):
 # FlyonUI rang nomlari: success, primary, warning, error, neutral.
 # To'liq klass nomlari pastda yozilgan, Tailwind ularni shu fayldan topadi:
 # progress-success progress-primary progress-warning progress-error progress-neutral
-# badge-success badge-primary badge-warning badge-error badge-neutral
+# badge-success badge-primary badge-warning badge-error badge-neutral badge-info alert-info
 # text-success text-primary text-warning text-error text-neutral
 
 @register.filter
@@ -40,7 +40,7 @@ def pct_color(p):
 
 @register.filter
 def status_color(status):
-    return {"approved": "success", "rejected": "error", "pending": "warning"}.get(status, "neutral")
+    return {"approved": "success", "rejected": "error", "pending": "warning", "revision": "info"}.get(status, "neutral")
 
 
 @register.filter
@@ -49,6 +49,7 @@ def status_icon(status):
         "approved": "icon-[tabler--circle-check]",
         "rejected": "icon-[tabler--x]",
         "pending": "icon-[tabler--clock]",
+        "revision": "icon-[tabler--arrow-back-up]",
     }.get(status, "")
 
 

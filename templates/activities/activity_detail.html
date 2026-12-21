@@ -9,8 +9,10 @@
     <h1 class="mt-1 text-2xl font-semibold">{{ obj.title }}</h1>
   </div>
   <span class="badge badge-soft badge-{{ obj.status|status_color }} badge-lg"><span class="{{ obj.status|status_icon }} size-4"></span>{{ obj.get_status_display }}</span>
-  {% if request.user.pk == obj.user_id and obj.status != 'approved' %}
-    <a class="btn btn-soft btn-primary btn-sm" href="{% url 'activity_edit' obj.pk %}"><span class="icon-[tabler--pencil] size-4"></span>Tahrirlash</a>
+  {% if request.user.pk == obj.user_id and obj.status == 'pending' or request.user.pk == obj.user_id and obj.status == 'revision' %}
+    <a class="btn {% if obj.status == 'revision' %}btn-primary{% else %}btn-soft btn-primary{% endif %} btn-sm" href="{% url 'activity_edit' obj.pk %}"><span class="icon-[tabler--pencil] size-4"></span>{% if obj.status == 'revision' %}Tuzatib qayta yuborish{% else %}Tahrirlash{% endif %}</a>
+  {% endif %}
+  {% if can_delete %}
     <a class="btn btn-soft btn-error btn-sm btn-square" href="{% url 'activity_delete' obj.pk %}" title="O'chirish" aria-label="O'chirish"><span class="icon-[tabler--trash] size-4"></span></a>
   {% endif %}
 </div>
@@ -43,16 +45,29 @@
 
     {% if form %}
     <div class="card border-primary/30 border">
-      <div class="card-header"><h2 class="card-title">Ko'rib chiqish</h2></div>
+      <div class="card-header"><h2 class="card-title">{% if obj.status == 'approved' %}Qarorni o'zgartirish{% else %}Ko'rib chiqish{% endif %}</h2></div>
       <div class="card-body pt-0">
-        <form method="post">{% csrf_token %}
+        <form method="post" class="space-y-4">{% csrf_token %}
           <input type="hidden" name="decision" id="decision" value="approve">
-          <label class="label-text" for="{{ form.comment.id_for_label }}">Izoh <span class="text-base-content/50">(rad etilsa majburiy)</span></label>
-          {{ form.comment }}
-          {% for e in form.comment.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
-          <div class="mt-3 flex items-center gap-2"><input class="checkbox checkbox-primary checkbox-sm" type="checkbox" name="next" value="1" id="nextChk" checked><label class="label-text cursor-pointer" for="nextChk">Keyingi kutilayotgan ishga o'tish</label></div>
-          <div class="mt-4 flex flex-wrap gap-2">
+          <div>
+            <div class="flex items-center gap-2"><span class="label-text font-medium">Tekshiruv ro'yxati</span><span class="text-base-content/50 text-xs">(tasdiqlash uchun hammasi belgilanishi shart)</span></div>
+            <div class="bg-base-200/60 rounded-box mt-1 space-y-2 p-3">
+              {% for cb in form.checks %}<label class="flex cursor-pointer items-start gap-2 text-sm">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>{% endfor %}
+            </div>
+            {% for e in form.checks.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-3">
+            {% include "includes/field.html" with field=form.quantity %}
+            <div class="sm:col-span-2">
+              <label class="label-text" for="{{ form.comment.id_for_label }}">Izoh <span class="text-base-content/50">(qaytarish yoki rad etishda majburiy)</span></label>
+              {{ form.comment }}
+              {% for e in form.comment.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+            </div>
+          </div>
+          <div class="flex items-center gap-2"><input class="checkbox checkbox-primary checkbox-sm" type="checkbox" name="next" value="1" id="nextChk" checked><label class="label-text cursor-pointer" for="nextChk">Keyingi kutilayotgan ishga o'tish</label></div>
+          <div class="flex flex-wrap gap-2">
             <button class="btn btn-success" onclick="document.getElementById('decision').value='approve'"><span class="icon-[tabler--check] size-5"></span>Tasdiqlash</button>
+            <button class="btn btn-soft btn-info" onclick="document.getElementById('decision').value='revision'"><span class="icon-[tabler--arrow-back-up] size-5"></span>Tuzatishga qaytarish</button>
             <button class="btn btn-soft btn-error" onclick="document.getElementById('decision').value='reject'"><span class="icon-[tabler--x] size-5"></span>Rad etish</button>
           </div>
         </form>
@@ -60,6 +75,27 @@
     </div>
     {% elif request.user.can_review and obj.user_id == request.user.pk and obj.status == 'pending' %}
       <div class="alert alert-soft alert-info flex items-center gap-3"><span class="icon-[tabler--info-circle] size-5"></span>O'zingiz yuklagan ishni administrator tasdiqlaydi.</div>
+    {% endif %}
+
+    {% if logs %}
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Tarix</h2></div>
+      <div class="card-body pt-0">
+        <ul class="space-y-3">
+          {% for l in logs %}
+          <li class="flex gap-3 text-sm">
+            <span class="bg-base-200 mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
+              <span class="{% if l.action == 'approved' %}icon-[tabler--check] text-success{% elif l.action == 'rejected' %}icon-[tabler--x] text-error{% elif l.action == 'revision' %}icon-[tabler--arrow-back-up] text-info{% elif l.action == 'quantity' %}icon-[tabler--calculator] text-warning{% elif l.action == 'updated' %}icon-[tabler--pencil] text-primary{% else %}icon-[tabler--upload] text-primary{% endif %} size-4"></span>
+            </span>
+            <div>
+              <div><span class="font-medium">{{ l.get_action_display }}</span> · {{ l.actor.short_name|default:"—" }} <span class="text-base-content/50">· {{ l.created_at|date:"d.m.Y H:i" }}</span>{% if l.data.bulk %} <span class="badge badge-soft badge-xs">ommaviy</span>{% endif %}</div>
+              {% if l.comment %}<div class="text-base-content/70">{{ l.comment|linebreaksbr }}</div>{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
     {% endif %}
   </div>
 

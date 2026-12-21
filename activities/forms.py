@@ -80,18 +80,35 @@ class ActivityForm(BootstrapMixin, forms.ModelForm):
 
 
 class ReviewForm(BootstrapMixin, forms.Form):
-    decision = forms.ChoiceField(choices=[("approve", "Tasdiqlash"), ("reject", "Rad etish")],
-                                 widget=forms.HiddenInput)
+    decision = forms.ChoiceField(choices=[("approve", "Tasdiqlash"), ("revision", "Tuzatishga qaytarish"),
+                                          ("reject", "Rad etish")], widget=forms.HiddenInput)
+    checks = forms.MultipleChoiceField(label="Tekshiruv ro'yxati", required=False,
+                                       widget=forms.CheckboxSelectMultiple)
+    quantity = forms.DecimalField(label="Tasdiqlanadigan miqdor", max_digits=8, decimal_places=2, min_value=0.01,
+                                  required=False)
     comment = forms.CharField(label="Izoh", required=False, widget=forms.Textarea(attrs={"rows": 2}))
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, activity=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.activity = activity
+        items = activity.checklist_items() if activity else []
+        self.fields["checks"].choices = [(x, x) for x in items]
+        if activity is not None:
+            self.fields["quantity"].initial = activity.quantity.normalize()
+            self.fields["quantity"].help_text = f"O'qituvchi ko'rsatgan: {activity.quantity.normalize():f} " \
+                                                f"{activity.category.unit}"
         self._apply_bootstrap()
 
     def clean(self):
         data = super().clean()
-        if data.get("decision") == "reject" and not data.get("comment", "").strip():
-            self.add_error("comment", "Rad etish sababini yozing — o'qituvchi uni ko'radi.")
+        decision = data.get("decision")
+        if decision in ("reject", "revision") and not data.get("comment", "").strip():
+            self.add_error("comment", "Sababini yozing — o'qituvchi uni ko'radi va tuzatadi.")
+        if decision == "approve":
+            missing = [c for c, _ in self.fields["checks"].choices if c not in (data.get("checks") or [])]
+            if missing:
+                self.add_error("checks", "Tasdiqlash uchun barcha bandlarni tekshirib belgilang. Biror band bajarilmagan "
+                                         "bo'lsa — ishni tuzatishga qaytaring.")
         return data
 
 

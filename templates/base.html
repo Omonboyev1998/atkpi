@@ -51,6 +51,7 @@
           {% if pending_review_count %}<span class="badge badge-warning badge-sm ms-auto">{{ pending_review_count }}</span>{% endif %}</a></li>
         <li><a href="{% url 'teacher_list' %}" class="{% if url == 'teacher_list' %}menu-active{% endif %}"><span class="icon-[tabler--users] size-5"></span>Professor-o'qituvchilar</a></li>
         <li><a href="{% url 'report' %}" class="{% if url == 'report' %}menu-active{% endif %}"><span class="icon-[tabler--table] size-5"></span>Hisobot</a></li>
+        <li><a href="{% url 'audit_log' %}" class="{% if url == 'audit_log' %}menu-active{% endif %}"><span class="icon-[tabler--history] size-5"></span>Qarorlar tarixi</a></li>
       {% endif %}
       <li class="{% if not u.can_review %}pt-1{% endif %}"><a href="{% url 'plan' %}" class="{% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}menu-active{% endif %}"><span class="icon-[tabler--clipboard-data] size-5"></span>SHIR reja normalari</a></li>
       {% if u.is_admin_role %}

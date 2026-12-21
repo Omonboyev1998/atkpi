@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Qarorlar tarixi{% endblock %}
+{% block crumbs %}Kafedra / Qarorlar tarixi{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Qarorlar tarixi</h1>
+  <p class="text-base-content/60 mt-1">Ishlar bo'yicha barcha harakatlar: kim, qachon, qanday qaror qabul qilgani va izohi.</p>
+</div>
+<form class="card mb-5" method="get">
+  <div class="card-body grid items-end gap-4 py-4 md:grid-cols-12">
+    <div class="md:col-span-5"><label class="label-text" for="f-a">Kim</label>
+      <select id="f-a" name="actor" class="select"><option value="">Hammasi</option>{% for u in actors %}<option value="{{ u.pk }}" {% if u.pk|stringformat:"s" == actor %}selected{% endif %}>{{ u.full_name }}</option>{% endfor %}</select></div>
+    <div class="md:col-span-4"><label class="label-text" for="f-x">Harakat</label>
+      <select id="f-x" name="action" class="select"><option value="">Hammasi</option>{% for k,v in actions %}<option value="{{ k }}" {% if k == action %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="md:col-span-3"><button class="btn btn-soft btn-primary btn-block"><span class="icon-[tabler--filter] size-4"></span>Filtr</button></div>
+  </div>
+</form>
+<div class="card"><div class="overflow-x-auto">
+  <table class="table table-sm">
+    <thead><tr><th>Vaqt</th><th>Kim</th><th>Harakat</th><th>Ish</th><th>Ish egasi</th><th>Izoh</th></tr></thead>
+    <tbody>
+    {% for l in page.object_list %}
+      <tr class="row-hover">
+        <td class="whitespace-nowrap text-sm">{{ l.created_at|date:"d.m.Y H:i" }}</td>
+        <td class="whitespace-nowrap">{{ l.actor.short_name|default:"—" }}</td>
+        <td class="whitespace-nowrap"><span class="badge badge-soft badge-sm {% if l.action == 'approved' %}badge-success{% elif l.action == 'rejected' or l.action == 'deleted' %}badge-error{% elif l.action == 'revision' %}badge-info{% elif l.action == 'quantity' %}badge-warning{% else %}badge-primary{% endif %}">{{ l.get_action_display }}</span>{% if l.data.bulk %} <span class="badge badge-soft badge-xs">ommaviy</span>{% endif %}</td>
+        <td class="max-w-80 whitespace-normal">{% if l.activity %}<a class="link link-hover link-primary" href="{% url 'activity_detail' l.activity.pk %}">{{ l.activity_title|truncatechars:70 }}</a>{% else %}<span class="text-base-content/60">{{ l.activity_title|truncatechars:70 }}</span>{% endif %}</td>
+        <td class="whitespace-nowrap text-sm">{{ l.owner.short_name|default:"—" }}</td>
+        <td class="text-base-content/70 max-w-72 text-sm whitespace-normal">{{ l.comment|truncatechars:120 }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="text-base-content/60 py-10 text-center">Hali yozuvlar yo'q.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% if page.has_other_pages %}
+<nav class="mt-5 flex items-center justify-center gap-2" aria-label="Sahifalar">
+  {% if page.has_previous %}<a class="btn btn-soft btn-sm" href="?page={{ page.previous_page_number }}&actor={{ actor }}&action={{ action }}">Oldingi</a>{% endif %}
+  <span class="text-base-content/70 text-sm">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-soft btn-sm" href="?page={{ page.next_page_number }}&actor={{ actor }}&action={{ action }}">Keyingi</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

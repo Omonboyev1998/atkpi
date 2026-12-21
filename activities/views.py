@@ -23,7 +23,8 @@ from accounts.models import LanguageCertificate, Position, Role, User
 from . import exports, extract, pdf
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
-from .models import Activity, Category, Group, IndividualNorm, PlanNorm, Status
+from .models import Activity, ActivityLog, Category, Group, IndividualNorm, PlanNorm, Status
+from .review import apply_review
 from .services import activities_for, group_comparison, kafedra_progress, monthly_dynamics, resolve_plan, teachers_queryset, user_progress
 from .shir_import import import_shir, parse_norm
 
@@ -43,6 +44,8 @@ def dashboard(request):
             _, all_results = kafedra_progress(year)
             ctx["chart_monthly"] = monthly_dynamics(year, user)
             ctx["chart_groups"] = group_comparison(all_results, user)
+        ctx["revision_items"] = list(Activity.objects.filter(user=user, status=Status.REVISION)
+                                     .select_related("category")[:10])
         soon = timezone.localdate() + timedelta(days=LanguageCertificate.EXPIRING_DAYS)
         ctx["expiring_certs"] = list(user.language_certificates.filter(expiry_date__lte=soon))
     if user.can_review:
@@ -132,6 +135,7 @@ def activity_create(request):
         obj.save()
         form.save_m2m()
         obj.co_users.remove(obj.user)
+        ActivityLog.record(obj, request.user, ActivityLog.Action.CREATED)
         telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])))
         messages.success(request, "Ish yuklandi va kafedra mudiri tasdig'iga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
@@ -158,6 +162,7 @@ def activity_edit(request, pk):
         obj.save()
         form.save_m2m()
         obj.co_users.remove(obj.user)
+        ActivityLog.record(obj, request.user, ActivityLog.Action.UPDATED)
         telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])),
                                      resubmitted=True)
         messages.success(request, "O'zgarishlar saqlandi va qayta tasdiqlashga yuborildi.")
@@ -171,9 +176,10 @@ def activity_edit(request, pk):
 @teacher_required
 def activity_delete(request, pk):
     obj = get_object_or_404(Activity, pk=pk)
-    if not obj.can_edit(request.user):
+    if not obj.can_delete(request.user):
         raise PermissionDenied
     if request.method == "POST":
+        ActivityLog.record(obj, request.user, ActivityLog.Action.DELETED)
         if obj.file:
             obj.file.delete(save=False)
         obj.delete()
@@ -188,21 +194,20 @@ def activity_detail(request, pk):
     if not obj.can_view(request.user):
         raise PermissionDenied
     form = None
-    if obj.can_review(request.user):
-        form = ReviewForm(request.POST or None)
+    if obj.can_review(request.user) and obj.status in (Status.PENDING, Status.APPROVED, Status.REVISION):
+        form = ReviewForm(request.POST or None, activity=obj)
         if request.method == "POST" and form.is_valid():
-            approve = form.cleaned_data["decision"] == "approve"
-            obj.status = Status.APPROVED if approve else Status.REJECTED
-            obj.review_comment = form.cleaned_data["comment"]
-            obj.reviewed_by = request.user
-            obj.reviewed_at = timezone.now()
-            obj.save(update_fields=["status", "review_comment", "reviewed_by", "reviewed_at", "updated_at"])
-            telegram.notify_reviewed(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])))
-            messages.success(request, "Ish tasdiqlandi." if approve else "Ish rad etildi.")
+            d = form.cleaned_data
+            msg = apply_review(request, obj, d["decision"], d["comment"], quantity=d.get("quantity"),
+                               checked=d.get("checks"))
+            messages.success(request, msg)
             nxt = _next_pending(request.user, exclude=obj.pk)
             return redirect("activity_detail", pk=nxt.pk) if nxt and request.POST.get("next") else redirect("review_queue")
-    return render(request, "activities/activity_detail.html", {"obj": obj, "form": form,
-                                                               "inline": obj.file_ext in INLINE_TYPES})
+    logs = obj.logs.select_related("actor")[:30] if (request.user.can_review or obj.is_participant(request.user)) else []
+    return render(request, "activities/activity_detail.html", {
+        "obj": obj, "form": form, "inline": obj.file_ext in INLINE_TYPES, "logs": logs,
+        "can_delete": obj.can_delete(request.user),
+    })
 
 
 @login_required
@@ -272,6 +277,42 @@ def review_queue(request):
     return render(request, "activities/review_queue.html", {
         "items": qs, "recent": recent, "teacher": teacher, "group": group,
         "teachers": teachers_queryset(), "groups": Group.choices,
+    })
+
+
+@role_required(Role.MUDIR)
+@require_POST
+def review_bulk(request):
+    """Tanlangan ishlarni birdaniga tasdiqlash (tekshiruv ro'yxati 'ommaviy' deb qayd etiladi)."""
+    ids = [int(x) for x in request.POST.getlist("ids") if x.isdigit()]
+    done = skipped = 0
+    for obj in Activity.objects.filter(pk__in=ids, status=Status.PENDING).select_related("category", "user"):
+        if not obj.can_review(request.user):
+            skipped += 1
+            continue
+        apply_review(request, obj, "approve", "Ommaviy tasdiqlash", checked=obj.checklist_items(), bulk=True)
+        done += 1
+    if done:
+        messages.success(request, f"{done} ta ish tasdiqlandi.")
+    if skipped or not done:
+        messages.warning(request, f"{skipped} ta ish o'tkazib yuborildi (siz ishtirokchisiz yoki holati o'zgargan)."
+                         if skipped else "Hech qanday ish tanlanmadi.")
+    return redirect("review_queue")
+
+
+@role_required(Role.MUDIR)
+def audit_log(request):
+    logs = ActivityLog.objects.select_related("actor", "owner", "activity")
+    actor = request.GET.get("actor", "")
+    action = request.GET.get("action", "")
+    if actor.isdigit():
+        logs = logs.filter(actor_id=int(actor))
+    if action:
+        logs = logs.filter(action=action)
+    page = Paginator(logs, 40).get_page(request.GET.get("page"))
+    return render(request, "activities/audit_log.html", {
+        "page": page, "actor": actor, "action": action, "actions": ActivityLog.Action.choices,
+        "actors": User.objects.filter(activity_actions__isnull=False).distinct(),
     })
 
 

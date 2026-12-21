@@ -1,10 +1,11 @@
 {% load kafedra %}
 <div class="overflow-x-auto">
 <table class="table">
-  <thead><tr><th>Sana</th>{% if show_user %}<th>O'qituvchi</th>{% endif %}<th>Faoliyat turi</th><th>Nomi</th><th class="text-center">Miqdor</th><th>Holati</th><th class="w-10"></th></tr></thead>
+  <thead><tr>{% if selectable %}<th class="w-8"><input type="checkbox" class="checkbox checkbox-primary checkbox-sm" aria-label="Hammasini tanlash" onclick="document.querySelectorAll('.bulk-item').forEach(function(c){c.checked=this.checked}.bind(this)); this.dispatchEvent(new Event('bulkchange',{bubbles:true}))"></th>{% endif %}<th>Sana</th>{% if show_user %}<th>O'qituvchi</th>{% endif %}<th>Faoliyat turi</th><th>Nomi</th><th class="text-center">Miqdor</th><th>Holati</th><th class="w-10"></th></tr></thead>
   <tbody>
   {% for a in items %}
     <tr class="row-hover">
+      {% if selectable %}<td><input type="checkbox" name="ids" value="{{ a.pk }}" form="bulkForm" class="bulk-item checkbox checkbox-primary checkbox-sm" aria-label="Tanlash"></td>{% endif %}
       <td class="whitespace-nowrap text-sm">{{ a.date|date:"d.m.Y" }}</td>
       {% if show_user %}<td class="whitespace-nowrap"><div class="flex items-center gap-2">{% include "includes/avatar.html" with person=a.user size="size-8" text="text-sm" %}<span>{{ a.user.short_name }}</span></div></td>{% endif %}
       <td class="text-base-content/70 text-sm">{{ a.category.short_name }}</td>
@@ -14,7 +15,7 @@
       <td class="text-end"><a class="btn btn-text btn-circle btn-sm" href="{% url 'activity_detail' a.pk %}" aria-label="Ochish"><span class="icon-[tabler--chevron-right] size-5"></span></a></td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="text-base-content/60 py-10 text-center">{{ empty|default:"Hali ishlar yo'q." }}</td></tr>
+    <tr><td colspan="8" class="text-base-content/60 py-10 text-center">{{ empty|default:"Hali ishlar yo'q." }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

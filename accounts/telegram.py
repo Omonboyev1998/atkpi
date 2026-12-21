@@ -102,8 +102,8 @@ def notify_new_activity(activity, url, resubmitted=False):
 
 
 def notify_reviewed(activity, url):
-    approved = activity.status == "approved"
-    head = "✅ Ishingiz tasdiqlandi" if approved else "❌ Ishingiz rad etildi"
+    head = {"approved": "✅ Ishingiz tasdiqlandi", "revision": "↩️ Ishingiz tuzatishga qaytarildi",
+            "rejected": "❌ Ishingiz rad etildi"}.get(activity.status, "Ishingiz ko'rib chiqildi")
     text = f"{head}\n«{escape(activity.title)}»\n{escape(activity.category.short_name)}"
     if activity.review_comment:
         text += f"\n\n<i>Izoh:</i> {escape(activity.review_comment)}"

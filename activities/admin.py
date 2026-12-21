@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AcademicYear, Activity, Category, IndividualNorm, PlanNorm
+from .models import AcademicYear, Activity, ActivityLog, Category, IndividualNorm, PlanNorm
 
 
 @admin.register(AcademicYear)
@@ -37,3 +37,17 @@ class IndividualNormAdmin(admin.ModelAdmin):
     list_display = ("year", "user", "category", "value", "comment", "set_by")
     list_filter = ("year",)
     raw_id_fields = ("user", "set_by")
+
+
+@admin.register(ActivityLog)
+class ActivityLogAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "actor", "action", "activity_title", "owner")
+    list_filter = ("action",)
+    search_fields = ("activity_title", "comment")
+    readonly_fields = [f.name for f in ActivityLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

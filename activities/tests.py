@@ -19,6 +19,12 @@ from .shir_import import parse_norm
 MEDIA = tempfile.mkdtemp()
 
 
+def approve_data(act, **extra):
+    """Tasdiqlash uchun POST ma'lumoti: tekshiruv ro'yxatining barcha bandlari belgilangan."""
+    act.refresh_from_db()
+    return {"decision": "approve", "checks": act.checklist_items(), **extra}
+
+
 @override_settings(STORAGES={
     "default": {"BACKEND": "activities.storage.DatabaseStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
@@ -130,7 +136,7 @@ class FlowTests(TestCase):
         self.assertIsNone(next(x for x in user_progress(self.po, self.year)["rows"] if x.category == self.cat).percent or None)
 
         self.client.force_login(self.mudir)
-        r = self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve", "comment": ""})
+        r = self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
         self.assertEqual(r.status_code, 302)
         act.refresh_from_db()
         self.assertEqual(act.status, Status.APPROVED)
@@ -162,11 +168,11 @@ class FlowTests(TestCase):
     def test_mudir_cannot_approve_own(self):
         self._upload(self.mudir)
         act = Activity.objects.get()
-        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
         act.refresh_from_db()
         self.assertEqual(act.status, Status.PENDING)
         self.client.force_login(self.admin)
-        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
         act.refresh_from_db()
         self.assertEqual(act.status, Status.APPROVED)
 
@@ -323,7 +329,7 @@ class CoAuthorTests(TestCase):
         row_b = next(r for r in user_progress(self.b, self.year)["rows"] if r.category == self.cat)
         self.assertEqual(row_b.pending, 1)
         self.client.force_login(self.mudir)
-        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
         self.assertEqual((self._done(self.a), self._done(self.b), self._done(self.c)), (1, 1, 0))
         _, results = kafedra_progress(self.year)
         by_user = {r["user"].pk: r for r in results}
@@ -343,12 +349,12 @@ class CoAuthorTests(TestCase):
     def test_mudir_coauthor_cannot_approve(self):
         act = self._upload(self.a, [self.mudir])
         self.client.force_login(self.mudir)
-        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
         act.refresh_from_db()
         self.assertEqual(act.status, Status.PENDING)
         self.assertNotContains(self.client.get(reverse("review_queue")), "Birgalikdagi maqola")
         self.client.force_login(self.admin)
-        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
         act.refresh_from_db()
         self.assertEqual(act.status, Status.APPROVED)
 
@@ -455,3 +461,85 @@ class ExtractTests(TestCase):
         self.assertIn("sozlanmagan", r["message"])
         self.client.logout()
         self.assertEqual(self.client.post(reverse("activity_extract")).status_code, 302)
+
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class ReviewWorkflowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.cat = Category.objects.get(code="IL02")
+
+    def _act(self, **kw):
+        return Activity.objects.create(user=self.po, year=self.year, category=self.cat, title=kw.pop("title", "Maqola"),
+                                       date="2026-10-01", **kw)
+
+    def test_checklist_required_for_approval(self):
+        act = self._act()
+        self.assertIn("Jurnal OAK ro'yxatida", act.checklist_items())
+        self.client.force_login(self.mudir)
+        r = self.client.post(reverse("activity_detail", args=[act.pk]),
+                             {"decision": "approve", "checks": act.checklist_items()[:1]})
+        self.assertEqual(r.status_code, 200)
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.PENDING)
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.APPROVED)
+        self.assertEqual(act.review_checklist, act.checklist_items())
+
+    def test_revision_flow_and_history(self):
+        act = self._act()
+        self.client.force_login(self.mudir)
+        r = self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "revision", "comment": ""})
+        self.assertEqual(r.status_code, 200)  # izohsiz bo'lmaydi
+        self.client.post(reverse("activity_detail", args=[act.pk]),
+                         {"decision": "revision", "comment": "Mundarija sahifasini qo'shing"})
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.REVISION)
+        self.client.force_login(self.po)
+        self.assertContains(self.client.get(reverse("dashboard")), "tuzatishga qaytarilgan")
+        r = self.client.post(reverse("activity_edit", args=[act.pk]), {
+            "category": self.cat.pk, "title": "Maqola (tuzatilgan)", "date": "2026-10-01", "quantity": "1",
+            "file": SimpleUploadedFile("m.pdf", b"%PDF-1.4", content_type="application/pdf")})
+        self.assertEqual(r.status_code, 302)
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.PENDING)
+        actions = list(act.logs.order_by("created_at", "pk").values_list("action", flat=True))
+        self.assertEqual(actions, ["revision", "updated"])
+
+    def test_rejected_cannot_be_edited_but_can_be_deleted(self):
+        act = self._act(status=Status.REJECTED)
+        self.client.force_login(self.po)
+        self.assertEqual(self.client.get(reverse("activity_edit", args=[act.pk])).status_code, 403)
+        self.client.post(reverse("activity_delete", args=[act.pk]))
+        self.assertFalse(Activity.objects.filter(pk=act.pk).exists())
+        from .models import ActivityLog
+        self.assertTrue(ActivityLog.objects.filter(action="deleted", activity_title="Maqola").exists())
+
+    def test_quantity_adjusted_on_approval(self):
+        act = self._act(quantity=3)
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act, quantity="2"))
+        act.refresh_from_db()
+        self.assertEqual((act.status, act.quantity), (Status.APPROVED, 2))
+        self.assertTrue(act.logs.filter(action="quantity", comment="3 → 2").exists())
+
+    def test_bulk_approve(self):
+        a1, a2 = self._act(title="A"), self._act(title="B")
+        own = Activity.objects.create(user=self.mudir, year=self.year, category=self.cat, title="Mudirniki",
+                                      date="2026-10-01")
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("review_bulk"), {"ids": [a1.pk, a2.pk, own.pk]})
+        for a in (a1, a2, own):
+            a.refresh_from_db()
+        self.assertEqual((a1.status, a2.status, own.status), (Status.APPROVED, Status.APPROVED, Status.PENDING))
+        self.assertTrue(a1.logs.filter(action="approved", data__bulk=True).exists())
+        self.assertEqual(self.client.get(reverse("audit_log")).status_code, 200)
+        self.client.force_login(self.po)
+        self.assertEqual(self.client.get(reverse("audit_log")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("review_bulk"), {"ids": [a1.pk]}).status_code, 403)

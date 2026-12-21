@@ -16,10 +16,30 @@
   </div>
 </form>
 <div class="card mb-8">
-  {% include "includes/activity_rows.html" with items=items show_user=True empty="Tasdiq kutayotgan ish yo'q." %}
+  {% if items %}
+  <form method="post" action="{% url 'review_bulk' %}" id="bulkForm" class="border-base-content/10 flex flex-wrap items-center gap-3 border-b px-5 py-3"
+        onsubmit="return confirm('Tanlangan ishlar tekshiruv ro\'yxatisiz tasdiqlansinmi? Har biri tarixda «ommaviy» deb qayd etiladi.')">{% csrf_token %}
+    <span class="text-base-content/70 text-sm">Tanlangan: <b id="bulkCount">0</b></span>
+    <button class="btn btn-success btn-sm" id="bulkBtn" disabled><span class="icon-[tabler--checks] size-4"></span>Tanlanganlarni tasdiqlash</button>
+    <span class="text-base-content/50 text-xs">Ommaviy tasdiqlash shubhasiz ishlar uchun — boshqalarini ochib, tekshiruv ro'yxati bilan ko'rib chiqing.</span>
+  </form>
+  {% endif %}
+  {% include "includes/activity_rows.html" with items=items show_user=True selectable=True empty="Tasdiq kutayotgan ish yo'q." %}
 </div>
 {% if recent %}
 <h2 class="text-base-content/70 mb-3 text-lg font-medium">Siz oxirgi ko'rib chiqqanlar</h2>
 <div class="card">{% include "includes/activity_rows.html" with items=recent show_user=True %}</div>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var btn = document.getElementById('bulkBtn'), count = document.getElementById('bulkCount');
+  if (!btn) return;
+  function upd() { var n = document.querySelectorAll('.bulk-item:checked').length; count.textContent = n; btn.disabled = !n; }
+  document.addEventListener('change', function (e) { if (e.target.classList.contains('bulk-item')) upd(); });
+  document.addEventListener('bulkchange', upd);
+  document.addEventListener('click', function (e) { if (e.target.matches('thead input[type=checkbox]')) setTimeout(upd, 0); });
+})();
+</script>
 {% endblock %}

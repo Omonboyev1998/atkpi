@@ -65,6 +65,8 @@ class Category(models.Model):
     order = models.PositiveSmallIntegerField("Tartib", default=0)
     hint = models.TextField("Qanday hujjat yuklanadi", blank=True)
     file_required = models.BooleanField("Hujjat yuklash majburiy", default=True)
+    checklist = models.TextField("Tekshiruv ro'yxati", blank=True,
+                                 help_text="Tasdiqlashdan oldin mudir belgilaydigan bandlar — har qatorda bittadan")
     is_active = models.BooleanField("Faol", default=True)
 
     class Meta:
@@ -124,6 +126,7 @@ class IndividualNorm(models.Model):
 
 class Status(models.TextChoices):
     PENDING = "pending", "Ko'rib chiqilmoqda"
+    REVISION = "revision", "Tuzatishga qaytarilgan"
     APPROVED = "approved", "Tasdiqlangan"
     REJECTED = "rejected", "Rad etilgan"
 
@@ -162,6 +165,7 @@ class Activity(models.Model):
                                     related_name="reviewed_activities", verbose_name="Ko'rib chiqqan")
     reviewed_at = models.DateTimeField("Ko'rib chiqilgan vaqt", null=True, blank=True)
     review_comment = models.TextField("Izoh", blank=True)
+    review_checklist = models.JSONField("Belgilangan tekshiruv bandlari", default=list, blank=True)
 
     created_at = models.DateTimeField("Yuklangan vaqt", auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -175,6 +179,10 @@ class Activity(models.Model):
         return self.title
 
     def can_edit(self, user):
+        """Faqat muallif, ish ko'rib chiqilayotgan yoki tuzatishga qaytarilgan bo'lsa."""
+        return user.pk == self.user_id and self.status in (Status.PENDING, Status.REVISION)
+
+    def can_delete(self, user):
         return user.pk == self.user_id and self.status != Status.APPROVED
 
     def is_coauthor(self, user):
@@ -193,3 +201,46 @@ class Activity(models.Model):
     @property
     def file_ext(self):
         return Path(self.file.name).suffix.lower().lstrip(".") if self.file else ""
+
+    def checklist_items(self):
+        from .catalog import GENERIC_CHECKLIST
+
+        items = [x.strip() for x in (self.category.checklist or "").splitlines() if x.strip()]
+        return items or list(GENERIC_CHECKLIST)
+
+
+class ActivityLog(models.Model):
+    """Ishlar bo'yicha barcha harakatlar tarixi (audit)."""
+
+    class Action(models.TextChoices):
+        CREATED = "created", "Yuklandi"
+        UPDATED = "updated", "Tahrirlandi va qayta yuborildi"
+        APPROVED = "approved", "Tasdiqlandi"
+        REVISION = "revision", "Tuzatishga qaytarildi"
+        REJECTED = "rejected", "Rad etildi"
+        QUANTITY = "quantity", "Miqdor o'zgartirildi"
+        DELETED = "deleted", "O'chirildi"
+
+    activity = models.ForeignKey(Activity, on_delete=models.SET_NULL, null=True, blank=True, related_name="logs")
+    activity_title = models.CharField(max_length=500, blank=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="+", verbose_name="Ish egasi")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="activity_actions", verbose_name="Kim")
+    action = models.CharField("Harakat", max_length=10, choices=Action.choices)
+    comment = models.TextField("Izoh", blank=True)
+    data = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField("Vaqt", auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "Qarorlar tarixi yozuvi"
+        verbose_name_plural = "Qarorlar tarixi (audit)"
+
+    def __str__(self):
+        return f"{self.get_action_display()} — {self.activity_title}"
+
+    @classmethod
+    def record(cls, activity, actor, action, comment="", **data):
+        return cls.objects.create(activity=activity, activity_title=activity.title[:500], owner_id=activity.user_id,
+                                  actor=actor, action=action, comment=comment, data=data)

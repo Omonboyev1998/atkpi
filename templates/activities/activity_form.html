@@ -6,8 +6,8 @@
   <h1 class="text-2xl font-semibold">{{ title }}</h1>
   <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili · yuklangan ish kafedra mudiri tasdig'idan so'ng rejaga qo'shiladi.</p>
 </div>
-{% if obj and obj.status == 'rejected' %}
-  <div class="alert alert-soft alert-error mb-5 flex items-start gap-3"><span class="icon-[tabler--alert-triangle] size-5 shrink-0"></span><div><span class="font-semibold">Rad etilgan sabab:</span> {{ obj.review_comment|default:"izoh yo'q" }}</div></div>
+{% if obj and obj.status == 'revision' %}
+  <div class="alert alert-soft alert-info mb-5 flex items-start gap-3"><span class="icon-[tabler--arrow-back-up] size-5 shrink-0"></span><div><span class="font-semibold">Mudir tuzatishni so'radi:</span> {{ obj.review_comment|default:"izoh yo'q" }}</div></div>
 {% endif %}
 <form method="post" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-12">{% csrf_token %}
   <div class="card lg:col-span-8">

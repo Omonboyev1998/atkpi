@@ -90,3 +90,37 @@ CATEGORY_DEFS = [
 ]
 
 assert len(CATEGORY_DEFS) == 25
+
+
+# Har bir tasdiqlashda tekshiriladigan umumiy bandlar
+GENERIC_CHECKLIST = [
+    "Tasdiqlovchi hujjat ilova qilingan va o'qiladi",
+    "Ma'lumotlar (nom, sana, joy) hujjatga mos",
+    "Ish joriy o'quv yiliga tegishli va avval yuklanmagan",
+]
+
+# Faoliyat turlariga xos bandlar (Category.checklist boshlang'ich qiymati)
+CHECKLISTS = {
+    "OQ01": ["ISBN va nashrga ruxsat (guvohnoma/buyruq) bor", "Muallif(lar) ro'yxatida o'qituvchi bor",
+             "Nashr sanasi joriy o'quv yilida"],
+    "OQ02": ["ISBN va nashrga ruxsat bor", "Muallif(lar) ro'yxatida o'qituvchi bor", "Nashr sanasi joriy o'quv yilida"],
+    "IL01": ["Jurnal impakt-faktorli xorijiy jurnal", "Maqola chop etilgan (DOI yoki sahifalar bor)",
+             "Mualliflar ro'yxatida o'qituvchi bor"],
+    "IL02": ["Jurnal OAK ro'yxatida", "Jurnal muqovasi va mundarija ilova qilingan", "Mualliflar ro'yxatida o'qituvchi bor"],
+    "IL03": ["Konferensiya xalqaro (xorijiy)", "To'plam muqovasi, mundarija va tezis ilova qilingan",
+             "Mualliflar ro'yxatida o'qituvchi bor"],
+    "IL04": ["Patent yoki foydali model guvohnomasi rasmiy", "Mualliflar ro'yxatida o'qituvchi bor"],
+    "IL05": ["DGU yoki mualliflik huquqi guvohnomasi rasmiy", "Mualliflar ro'yxatida o'qituvchi bor"],
+    "IL06": ["Shartnoma imzolangan va muhrlangan", "Bajarilgan ishlar dalolatnomasi bor",
+             "To'lov hujjati bor, miqdor (MHT) to'g'ri"],
+    "IL07": ["Diplom yoki attestat nusxasi bor", "OAK qarori sanasi joriy o'quv yilida"],
+    "IL08": ["Hammualliflar orasida talaba (magistr) bor", "Maqola chop etilgan"],
+    "IL09": ["To'garak buyrug'i bor", "Ish rejasi va a'zolar ro'yxati bor"],
+    "IL10": ["Jurnal Scopus bazasida indekslangan", "Maqola Scopus'da ko'rinadi (DOI/havola tekshirildi)"],
+    "IL11": ["Oldingi va hozirgi holat skrinshotlari bor", "Miqdor — qo'shilgan iqtiboslar soni"],
+    "IL12": ["Oldingi va hozirgi holat skrinshotlari bor", "Miqdor — h-indeks o'sishi"],
+    "IL13": ["Buyruq yoki taklifnoma bor", "Sertifikat yoki hisobot bor"],
+    "MM01": ["Mavzu va sana ko'rsatilgan", "Qatnashchilar ro'yxati yoki fotosuratlar bor"],
+    "MM07": ["Post yoki maqola havolasi ochiladi", "Tadbir o'qituvchi tashabbusi bilan o'tkazilgan"],
+    "MM08": ["Maqola yoki tezis chop etilgan", "Mavzu talabga mos"],
+}

@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 
 from accounts.models import Position
 
-from .catalog import CATEGORY_DEFS
+from .catalog import CATEGORY_DEFS, CHECKLISTS
 from .models import Category, PlanNorm
 
 NUM_RE = re.compile(r"\d+(?:[.,]\d+)?")
@@ -64,7 +64,8 @@ def ensure_categories():
     for order, (code, group, short, unit, hint, name) in enumerate(CATEGORY_DEFS, start=1):
         cat, _ = Category.objects.get_or_create(
             code=code,
-            defaults=dict(group=group, short_name=short, unit=unit, hint=hint, name=name, order=order),
+            defaults=dict(group=group, short_name=short, unit=unit, hint=hint, name=name, order=order,
+                          checklist="\n".join(CHECKLISTS.get(code, []))),
         )
         cats.append(cat)
     return cats
