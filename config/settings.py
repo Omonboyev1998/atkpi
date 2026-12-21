@@ -144,6 +144,9 @@ ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5").strip()
 # Scopus (Elsevier) API kaliti — h-indeks va iqtiboslarni yangilash uchun (ixtiyoriy)
 SCOPUS_API_KEY = os.environ.get("SCOPUS_API_KEY", "").strip()
 
+# Malaka oshirish muddati (yil): shundan ko'p vaqt o'tsa "Hujjatlar nazorati"da ogohlantirish chiqadi
+QUALIFICATION_PERIOD_YEARS = int(os.environ.get("QUALIFICATION_PERIOD_YEARS", "3"))
+
 # Sayt nomlari (interfeysda ko'rinadi)
 SITE_TITLE = os.environ.get("SITE_TITLE", "Kafedra faoliyati")
 KAFEDRA_NAME = os.environ.get("KAFEDRA_NAME", "Kafedra")

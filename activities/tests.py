@@ -543,3 +543,94 @@ class ReviewWorkflowTests(TestCase):
         self.client.force_login(self.po)
         self.assertEqual(self.client.get(reverse("audit_log")).status_code, 403)
         self.assertEqual(self.client.post(reverse("review_bulk"), {"ids": [a1.pk]}).status_code, 403)
+
+
+class ControlTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT,
+                                          first_name="Dilnoza")
+
+    def test_expected_percent(self):
+        from datetime import date
+        from .control import expected_percent, lag_status
+        from .models import Checkpoint
+        y = self.year
+        self.assertEqual(expected_percent(y, y.start_date), 0)
+        self.assertEqual(expected_percent(y, y.end_date), 100)
+        Checkpoint.objects.create(year=y, title="1-semestr", date=date(2027, 1, 31), target_percent=50)
+        self.assertEqual(expected_percent(y, date(2027, 1, 31)), 50)
+        mid = expected_percent(y, date(2026, 11, 15))
+        self.assertTrue(20 < mid < 30, mid)
+        self.assertEqual(lag_status(40, 50), ("risk", -10))
+        self.assertEqual(lag_status(20, 50), ("behind", -30))
+        self.assertEqual(lag_status(60, 50), ("ok", 10))
+
+    def test_checkpoint_crud_and_validation(self):
+        self.client.force_login(self.mudir)
+        r = self.client.post(reverse("checkpoints"), {"title": "X", "date": "2030-01-01", "target_percent": 50})
+        self.assertEqual(r.status_code, 200)  # yil tashqarisi
+        self.client.post(reverse("checkpoints"), {"title": "1-semestr", "date": "2027-01-31", "target_percent": 50})
+        cp = self.year.checkpoints.get()
+        self.assertContains(self.client.get(reverse("checkpoints")), "1-semestr")
+        self.client.post(reverse("checkpoint_delete", args=[cp.pk]))
+        self.assertFalse(self.year.checkpoints.exists())
+        self.client.force_login(self.po)
+        self.assertEqual(self.client.get(reverse("checkpoints")).status_code, 403)
+
+    def test_reminder_and_notifications(self):
+        from .models import Notification
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("reminder") + f"?ids={self.po.pk}")
+        self.assertContains(r, "Hurmatli Dilnoza")
+        self.client.post(reverse("reminder"), {"ids": [self.po.pk], "personal": "1", "back": "https://evil.com/"})
+        n = Notification.objects.get(user=self.po)
+        self.assertIn("Dilnoza", n.text)
+        self.client.post(reverse("reminder"), {"ids": [self.po.pk], "text": "Umumiy xabar"})
+        self.assertTrue(Notification.objects.filter(user=self.po, text="Umumiy xabar").exists())
+        # o'qituvchi qo'ng'iroqchada ko'radi va o'qiydi
+        self.client.force_login(self.po)
+        r = self.client.get(reverse("dashboard"))
+        self.assertEqual(r.context["unread_count"], 2)
+        r = self.client.get(reverse("notification_open", args=[n.pk]))
+        self.assertEqual(r.status_code, 302)
+        n.refresh_from_db()
+        self.assertIsNotNone(n.read_at)
+        self.client.post(reverse("notifications_read_all"))
+        self.assertFalse(Notification.objects.filter(user=self.po, read_at__isnull=True).exists())
+        self.assertEqual(self.client.get(reverse("reminder")).status_code, 403)
+
+    def test_in_app_notifications_on_upload_and_review(self):
+        from .models import Notification
+        self.client.force_login(self.po)
+        cat = Category.objects.get(code="IL02")
+        self.client.post(reverse("activity_create"), {
+            "category": cat.pk, "title": "Maqola", "date": "2026-10-01", "quantity": "1",
+            "file": SimpleUploadedFile("m.pdf", b"%PDF-1.4", content_type="application/pdf")})
+        self.assertTrue(Notification.objects.filter(user=self.mudir, text__contains="Maqola").exists())
+        act = Activity.objects.get()
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "revision", "comment": "Sahifa yo'q"})
+        n = Notification.objects.filter(user=self.po).latest("pk")
+        self.assertEqual(n.kind, "warning")
+        self.assertIn("Sahifa yo'q", n.text)
+
+    def test_dashboard_laggards_and_docs_control(self):
+        from .models import Checkpoint
+        from datetime import date
+        Checkpoint.objects.create(year=self.year, title="Boshidan", date=self.year.start_date.replace(day=2),
+                                  target_percent=90)
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("dashboard"))
+        self.assertIn(self.po.pk, [x["user"].pk for x in r.context["laggards"]])
+        r = self.client.get(reverse("documents_control"))
+        self.assertEqual(r.status_code, 200)
+        row = next(x for x in r.context["rows"] if x["user"].pk == self.po.pk)
+        self.assertTrue(row["course_due"])
+        self.assertFalse(row["has_id"])
+        call_command("send_reminders", "--dry-run", verbosity=0)
+        self.client.force_login(self.po)
+        self.assertEqual(self.client.get(reverse("documents_control")).status_code, 403)

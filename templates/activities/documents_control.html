@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Hujjatlar nazorati{% endblock %}
+{% block crumbs %}Kafedra / Hujjatlar nazorati{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Hujjatlar nazorati</h1>
+  <p class="text-base-content/60 mt-1">Kimda qaysi shaxsiy hujjat yetishmaydi. Malaka oshirish muddati — {{ period }} yil (sozlamada o'zgartiriladi). ID karta mazmuni mudirga ko'rinmaydi, faqat yuklangan-yuklanmagani.</p>
+</div>
+<div class="card"><div class="overflow-x-auto">
+<table class="table table-sm">
+  <thead><tr><th>O'qituvchi</th><th class="text-center">Diplomlar</th><th class="text-center">ID karta</th><th class="text-center">Nusxasiz yozuvlar</th><th>So'nggi malaka oshirish</th><th>Til sertifikatlari</th><th class="text-center">Muammolar</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row-hover">
+      <td><a class="link link-hover font-medium" href="{% url 'documents_of' r.user.pk %}">{{ r.user.short_name }}</a><div class="text-base-content/50 text-xs">{{ r.user.get_position_display }}</div></td>
+      <td class="text-center">{% if r.edu %}{{ r.edu }}{% else %}<span class="badge badge-soft badge-error badge-sm">yo'q</span>{% endif %}</td>
+      <td class="text-center">{% if r.has_id %}<span class="icon-[tabler--check] text-success size-5"></span>{% else %}<span class="badge badge-soft badge-warning badge-sm">yo'q</span>{% endif %}</td>
+      <td class="text-center">{% if r.no_file %}<span class="badge badge-soft badge-warning badge-sm">{{ r.no_file }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+      <td>{% if r.last_course %}{{ r.last_course|date:"d.m.Y" }}{% else %}<span class="text-base-content/50">ma'lumot yo'q</span>{% endif %}
+        {% if r.course_due %} <span class="badge badge-soft badge-error badge-sm">muddati o'tgan</span>{% endif %}</td>
+      <td class="text-sm">{{ r.langs }} ta
+        {% for c in r.expired %}<span class="badge badge-soft badge-error badge-sm ms-1">{{ c.certificate }} tugagan</span>{% endfor %}
+        {% for c in r.expiring %}<span class="badge badge-soft badge-warning badge-sm ms-1">{{ c.certificate }} {{ c.expiry_date|date:"d.m.Y" }}</span>{% endfor %}</td>
+      <td class="text-center">{% if r.problems %}<span class="badge badge-error badge-sm">{{ r.problems }}</span>{% else %}<span class="icon-[tabler--circle-check] text-success size-5"></span>{% endif %}</td>
+      <td class="text-end">{% if r.problems %}<a class="btn btn-text btn-circle btn-sm" href="{% url 'reminder' %}?ids={{ r.user.pk }}&back={{ request.path|urlencode }}" title="Eslatma yuborish" aria-label="Eslatma yuborish"><span class="icon-[tabler--send] size-4"></span></a>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="8" class="text-base-content/60 py-10 text-center">O'qituvchilar yo'q.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Bildirishnomalar{% endblock %}
+{% block crumbs %}Bildirishnomalar{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <h1 class="text-2xl font-semibold">Bildirishnomalar</h1>
+  <div class="flex gap-2">
+    <a class="btn btn-sm {% if only_unread %}btn-soft{% else %}btn-primary{% endif %}" href="{% url 'notifications' %}">Hammasi</a>
+    <a class="btn btn-sm {% if only_unread %}btn-primary{% else %}btn-soft{% endif %}" href="?unread=1">O'qilmaganlar</a>
+    {% if unread_count %}<form method="post" action="{% url 'notifications_read_all' %}">{% csrf_token %}<button class="btn btn-soft btn-secondary btn-sm"><span class="icon-[tabler--checks] size-4"></span>Hammasini o'qildi deb belgilash</button></form>{% endif %}
+  </div>
+</div>
+<div class="card">
+  <ul class="divide-base-content/10 divide-y">
+    {% for n in items %}
+    <li>
+      <a class="hover:bg-base-200/60 flex items-start gap-3 px-5 py-4" href="{% url 'notification_open' n.pk %}">
+        <span class="status status-{% if n.kind == 'success' %}success{% elif n.kind == 'error' %}error{% elif n.kind == 'warning' %}warning{% elif n.kind == 'task' %}primary{% else %}info{% endif %} mt-2 shrink-0 {% if n.read_at %}opacity-30{% endif %}"></span>
+        <span class="min-w-0 grow">
+          <span class="block {% if not n.read_at %}font-medium{% else %}text-base-content/70{% endif %}">{{ n.text|linebreaksbr }}</span>
+          <span class="text-base-content/50 mt-1 block text-xs">{{ n.created_at|date:"d.m.Y H:i" }}{% if n.sender %} · {{ n.sender.short_name }}{% endif %} · {{ n.get_kind_display }}</span>
+        </span>
+        {% if n.url %}<span class="icon-[tabler--chevron-right] text-base-content/40 size-5 shrink-0"></span>{% endif %}
+      </a>
+    </li>
+    {% empty %}
+    <li class="text-base-content/60 px-5 py-10 text-center">Bildirishnomalar yo'q.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

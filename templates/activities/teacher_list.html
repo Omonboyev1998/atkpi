@@ -22,7 +22,7 @@
 <div class="overflow-x-auto">
 <table class="table">
   <thead><tr><th>F.I.Sh.</th><th>Lavozim</th><th>Daraja / unvon</th>
-    <th class="text-center">O'quv</th><th class="text-center">Ilmiy</th><th class="text-center">Ma'naviy</th><th class="min-w-40">Umumiy</th><th class="text-center">Kutilmoqda</th></tr></thead>
+    <th class="text-center">O'quv</th><th class="text-center">Ilmiy</th><th class="text-center">Ma'naviy</th><th class="min-w-40">Umumiy</th><th class="text-center">Holat <span class="text-base-content/50 font-normal normal-case">(kutilgan {{ expected }}%)</span></th><th class="text-center">Kutilmoqda</th><th></th></tr></thead>
   <tbody>
   {% for r in results %}{% with t=r.user %}
     <tr class="row-hover">
@@ -32,9 +32,11 @@
       <td class="text-sm">{{ t.get_academic_degree_display|default:"" }}{% if t.academic_title %}{% if t.academic_degree %}, {% endif %}{{ t.get_academic_title_display }}{% endif %}{% if not t.academic_degree and not t.academic_title %}<span class="text-base-content/40">—</span>{% endif %}</td>
       {% for g in r.groups %}<td class="text-center">{% if g.percent is not None %}<span class="badge badge-soft badge-{{ g.percent|pct_color }} badge-sm">{{ g.percent }}%</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>{% endfor %}
       <td>{% include "includes/progress_bar.html" with pct=r.overall empty="—" %}</td>
+      <td class="text-center">{% if r.status == 'ok' %}<span class="badge badge-soft badge-success badge-sm">me'yorda</span>{% elif r.status == 'risk' %}<span class="badge badge-soft badge-warning badge-sm">xavf ostida</span>{% elif r.status == 'behind' %}<span class="badge badge-soft badge-error badge-sm">orqada</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
       <td class="text-center">{% if r.pending_total %}<span class="badge badge-soft badge-warning badge-sm">{{ r.pending_total }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+      <td class="text-end"><a class="btn btn-text btn-circle btn-sm" href="{% url 'reminder' %}?ids={{ t.pk }}&back={{ request.get_full_path|urlencode }}" title="Eslatma yuborish" aria-label="Eslatma yuborish"><span class="icon-[tabler--send] size-4"></span></a></td>
     </tr>
-  {% endwith %}{% empty %}<tr><td colspan="8" class="text-base-content/60 py-10 text-center">Topilmadi.</td></tr>{% endfor %}
+  {% endwith %}{% empty %}<tr><td colspan="10" class="text-base-content/60 py-10 text-center">Topilmadi.</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>

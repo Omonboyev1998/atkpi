@@ -51,6 +51,8 @@
           {% if pending_review_count %}<span class="badge badge-warning badge-sm ms-auto">{{ pending_review_count }}</span>{% endif %}</a></li>
         <li><a href="{% url 'teacher_list' %}" class="{% if url == 'teacher_list' %}menu-active{% endif %}"><span class="icon-[tabler--users] size-5"></span>Professor-o'qituvchilar</a></li>
         <li><a href="{% url 'report' %}" class="{% if url == 'report' %}menu-active{% endif %}"><span class="icon-[tabler--table] size-5"></span>Hisobot</a></li>
+        <li><a href="{% url 'checkpoints' %}" class="{% if url == 'checkpoints' %}menu-active{% endif %}"><span class="icon-[tabler--flag] size-5"></span>Nazorat nuqtalari</a></li>
+        <li><a href="{% url 'documents_control' %}" class="{% if url == 'documents_control' %}menu-active{% endif %}"><span class="icon-[tabler--file-check] size-5"></span>Hujjatlar nazorati</a></li>
         <li><a href="{% url 'audit_log' %}" class="{% if url == 'audit_log' %}menu-active{% endif %}"><span class="icon-[tabler--history] size-5"></span>Qarorlar tarixi</a></li>
       {% endif %}
       <li class="{% if not u.can_review %}pt-1{% endif %}"><a href="{% url 'plan' %}" class="{% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}menu-active{% endif %}"><span class="icon-[tabler--clipboard-data] size-5"></span>SHIR reja normalari</a></li>
@@ -98,6 +100,30 @@
         </select>
       </form>
       {% endif %}
+      <div class="dropdown relative inline-flex [--placement:bottom-end]">
+        <button id="notifDrop" type="button" class="dropdown-toggle btn btn-text btn-circle" aria-haspopup="menu" aria-expanded="false" aria-label="Bildirishnomalar">
+          <span class="indicator">
+            {% if unread_count %}<span class="indicator-item badge badge-error badge-xs px-1">{{ unread_count }}</span>{% endif %}
+            <span class="icon-[tabler--bell] size-5"></span>
+          </span>
+        </button>
+        <div class="dropdown-menu dropdown-open:opacity-100 hidden w-80 max-w-[calc(100vw-2rem)]" role="menu" aria-orientation="vertical" aria-labelledby="notifDrop">
+          <div class="dropdown-header flex items-center justify-between gap-3">
+            <span class="text-base-content font-medium">Bildirishnomalar</span>
+            {% if unread_count %}<form method="post" action="{% url 'notifications_read_all' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="link link-primary text-xs">Hammasini o'qildi deb belgilash</button></form>{% endif %}
+          </div>
+          {% for n in latest_notifications %}
+            <a class="dropdown-item items-start gap-2 whitespace-normal" href="{% url 'notification_open' n.pk %}">
+              <span class="status status-{% if n.kind == 'success' %}success{% elif n.kind == 'error' %}error{% elif n.kind == 'warning' %}warning{% elif n.kind == 'task' %}primary{% else %}info{% endif %} mt-1.5 shrink-0 {% if n.read_at %}opacity-30{% endif %}"></span>
+              <span class="min-w-0"><span class="block text-sm {% if not n.read_at %}font-medium{% else %}text-base-content/70{% endif %}">{{ n.text|truncatechars:110 }}</span>
+                <span class="text-base-content/50 block text-xs">{{ n.created_at|timesince }} oldin</span></span>
+            </a>
+          {% empty %}
+            <div class="text-base-content/60 px-3 py-6 text-center text-sm">Bildirishnomalar yo'q</div>
+          {% endfor %}
+          <a class="dropdown-footer link link-primary justify-center py-2 text-sm" href="{% url 'notifications' %}">Barchasini ko'rish</a>
+        </div>
+      </div>
       <button type="button" class="btn btn-text btn-circle" id="themeToggle" aria-label="Yorug'/qorong'i rejim" title="Yorug'/qorong'i rejim">
         <span class="icon-[tabler--moon] size-5 theme-dark-hide"></span>
         <span class="icon-[tabler--sun] size-5 theme-light-hide hidden"></span>

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Eslatma yuborish{% endblock %}
+{% block crumbs %}Kafedra / Eslatma{% endblock %}
+{% block content %}
+<h1 class="mb-5 text-2xl font-semibold">Eslatma yuborish</h1>
+{% if not results %}
+  <div class="alert alert-soft alert-info">Qabul qiluvchi tanlanmagan yoki orqada qolayotgan o'qituvchi yo'q.</div>
+{% else %}
+<form method="post" class="grid gap-6 lg:grid-cols-12">{% csrf_token %}
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="card lg:col-span-5">
+    <div class="card-header"><h2 class="card-title">Qabul qiluvchilar ({{ results|length }})</h2></div>
+    <div class="card-body px-0 pt-0">
+      <table class="table table-sm">
+        <thead><tr><th></th><th>O'qituvchi</th><th class="text-center">Bajarilish</th><th class="text-center">Telegram</th></tr></thead>
+        <tbody>{% for r in results %}
+          <tr>
+            <td><input type="checkbox" class="checkbox checkbox-primary checkbox-sm" name="ids" value="{{ r.user.pk }}" checked aria-label="{{ r.user.short_name }}"></td>
+            <td>{{ r.user.short_name }}</td>
+            <td class="text-center tabular-nums">{% if r.overall is not None %}{{ r.overall }}%{% else %}—{% endif %}</td>
+            <td class="text-center">{% if r.user.telegram_chat_id %}<span class="icon-[tabler--brand-telegram] text-info size-4" title="Telegram ulangan"></span>{% else %}<span class="text-base-content/40 text-xs" title="Faqat tizim ichida ko'radi">—</span>{% endif %}</td>
+          </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card h-fit lg:col-span-7">
+    <div class="card-header"><h2 class="card-title">Xabar matni</h2></div>
+    <div class="card-body space-y-4 pt-0">
+      <div class="flex items-center gap-2"><input type="checkbox" class="checkbox checkbox-primary" name="personal" value="1" id="personal" checked
+            onchange="document.getElementById('textBox').classList.toggle('hidden', this.checked)"><label class="label-text cursor-pointer" for="personal">Har biriga shaxsiy matn (ismi va bajarilish foizi bilan)</label></div>
+      <div class="bg-base-200/60 rounded-box p-3 text-sm"><span class="text-base-content/60">Namuna:</span> {{ sample }}</div>
+      <div id="textBox" class="hidden">
+        <label class="label-text" for="text">O'z matningiz (hammaga bir xil)</label>
+        <textarea class="textarea" id="text" name="text" rows="4" maxlength="1500" placeholder="Masalan: Hurmatli hamkasblar! 25-yanvarga qadar 1-semestr ishlarini yuklashni so'rayman."></textarea>
+      </div>
+      <p class="text-base-content/60 text-sm">Xabar tizimdagi bildirishnomalarga tushadi; Telegram ulanganlarga botdan ham yuboriladi.</p>
+      <button class="btn btn-warning"><span class="icon-[tabler--send] size-5"></span>Yuborish</button>
+    </div>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

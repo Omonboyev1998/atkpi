@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AcademicYear, Activity, ActivityLog, Category, IndividualNorm, PlanNorm
+from .models import AcademicYear, Activity, ActivityLog, Category, Checkpoint, IndividualNorm, Notification, PlanNorm
 
 
 @admin.register(AcademicYear)
@@ -51,3 +51,16 @@ class ActivityLogAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Checkpoint)
+class CheckpointAdmin(admin.ModelAdmin):
+    list_display = ("year", "title", "date", "target_percent")
+    list_filter = ("year",)
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "kind", "text", "read_at")
+    list_filter = ("kind",)
+    raw_id_fields = ("user", "sender")

@@ -28,6 +28,9 @@ def site(request):
     user = getattr(request, "user", None)
     if user and user.is_authenticated:
         ctx["years"] = AcademicYear.objects.all()
+        unread = user.notifications.filter(read_at__isnull=True)
+        ctx["unread_count"] = unread.count()
+        ctx["latest_notifications"] = list(user.notifications.all()[:6])
         ctx["selected_year"] = get_selected_year(request)
         if user.can_review:
             qs = Activity.objects.filter(status=Status.PENDING)

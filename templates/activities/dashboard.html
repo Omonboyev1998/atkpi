@@ -41,6 +41,36 @@
 
 {% if chart_monthly %}{% include "includes/dashboard_charts.html" with is_kafedra=request.user.can_review %}{% endif %}
 
+{% if laggards is not None and kafedra %}
+<div class="card mb-6">
+  <div class="card-header flex flex-wrap items-center gap-2">
+    <span class="icon-[tabler--alert-octagon] text-error size-5"></span>
+    <h2 class="card-title">Orqada qolayotganlar</h2>
+    <span class="text-base-content/60 text-sm">bugun kutilgan bajarilish: <b>{{ expected }}%</b></span>
+    <a class="link link-primary ms-auto text-sm" href="{% url 'checkpoints' %}">Nazorat nuqtalari</a>
+    {% if laggards %}<a class="btn btn-soft btn-warning btn-sm" href="{% url 'reminder' %}?laggards=1&back={{ request.path|urlencode }}"><span class="icon-[tabler--send] size-4"></span>Barchasiga eslatma</a>{% endif %}
+  </div>
+  <div class="card-body px-0 pt-0">
+    {% if laggards %}
+    <div class="overflow-x-auto"><table class="table table-sm">
+      <thead><tr><th>O'qituvchi</th><th class="text-center">Bajarilish</th><th class="text-center">Kutilgan</th><th class="text-center">Farq</th><th class="text-center">Holat</th><th></th></tr></thead>
+      <tbody>{% for r in laggards %}
+        <tr class="row-hover">
+          <td><a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.short_name }}</a> <span class="text-base-content/50 text-xs">{{ r.user.get_position_display }}</span></td>
+          <td class="text-center tabular-nums">{{ r.overall }}%</td>
+          <td class="text-center tabular-nums">{{ r.expected }}%</td>
+          <td class="text-center tabular-nums {% if r.status == 'behind' %}text-error{% else %}text-warning{% endif %} font-medium">{{ r.diff }}%</td>
+          <td class="text-center"><span class="badge badge-soft badge-sm {% if r.status == 'behind' %}badge-error{% else %}badge-warning{% endif %}">{% if r.status == 'behind' %}orqada{% else %}xavf ostida{% endif %}</span></td>
+          <td class="text-end"><a class="btn btn-text btn-sm" href="{% url 'reminder' %}?ids={{ r.user.pk }}&back={{ request.path|urlencode }}"><span class="icon-[tabler--send] size-4"></span>Eslatma</a></td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}
+      <p class="text-base-content/60 flex items-center gap-2 px-6 text-sm"><span class="icon-[tabler--mood-smile] size-5"></span>Hamma o'qituvchilar reja jadvalidan orqada emas.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 {% if kafedra is not None %}
 <div class="mb-6 grid gap-6 *:min-w-0 xl:grid-cols-12">
   <div class="card xl:col-span-7">

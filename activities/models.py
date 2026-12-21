@@ -244,3 +244,49 @@ class ActivityLog(models.Model):
     def record(cls, activity, actor, action, comment="", **data):
         return cls.objects.create(activity=activity, activity_title=activity.title[:500], owner_id=activity.user_id,
                                   actor=actor, action=action, comment=comment, data=data)
+
+
+class Checkpoint(models.Model):
+    """Nazorat nuqtasi: shu sanaga qadar reja kamida target_percent foiz bajarilgan bo'lishi kerak."""
+
+    year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name="checkpoints", verbose_name="O'quv yili")
+    title = models.CharField("Nomi", max_length=120, help_text="Masalan: 1-semestr yakuni")
+    date = models.DateField("Sana")
+    target_percent = models.PositiveSmallIntegerField("Kutilgan bajarilish, %")
+
+    class Meta:
+        ordering = ["date"]
+        unique_together = ("year", "date")
+        verbose_name = "Nazorat nuqtasi"
+        verbose_name_plural = "Nazorat nuqtalari"
+
+    def __str__(self):
+        return f"{self.title} ({self.date:%d.%m.%Y}) — {self.target_percent}%"
+
+
+class Notification(models.Model):
+    """Tizim ichidagi bildirishnoma (Telegram ulanmagan foydalanuvchilar ham ko'radi)."""
+
+    class Kind(models.TextChoices):
+        INFO = "info", "Ma'lumot"
+        SUCCESS = "success", "Ijobiy"
+        WARNING = "warning", "Ogohlantirish"
+        ERROR = "error", "Muhim"
+        TASK = "task", "Topshiriq"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.INFO)
+    text = models.TextField()
+    url = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "Bildirishnoma"
+        verbose_name_plural = "Bildirishnomalar"
+
+    def __str__(self):
+        return self.text[:60]

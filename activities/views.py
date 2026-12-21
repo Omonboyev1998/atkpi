@@ -20,7 +20,7 @@ from accounts import telegram
 from accounts.documents import document_sections
 from accounts.models import LanguageCertificate, Position, Role, User
 
-from . import exports, extract, pdf
+from . import control, exports, extract, notify, pdf
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
 from .models import Activity, ActivityLog, Category, Group, IndividualNorm, PlanNorm, Status
@@ -52,6 +52,8 @@ def dashboard(request):
         _, results = kafedra_progress(year)
         ctx["chart_monthly"] = monthly_dynamics(year)
         ctx["chart_groups"] = group_comparison(results)
+        ctx["expected"] = control.annotate_status(results, year)
+        ctx["laggards"] = sorted([r for r in results if r["status"] in ("risk", "behind")], key=lambda r: r["diff"])
         results.sort(key=lambda r: (r["overall"] is None, -(r["overall"] or 0)))
         ctx["kafedra"] = results
         ctx["kafedra_overall"] = (
@@ -136,6 +138,7 @@ def activity_create(request):
         form.save_m2m()
         obj.co_users.remove(obj.user)
         ActivityLog.record(obj, request.user, ActivityLog.Action.CREATED)
+        notify.notify_new_activity(obj)
         telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])))
         messages.success(request, "Ish yuklandi va kafedra mudiri tasdig'iga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
@@ -163,6 +166,7 @@ def activity_edit(request, pk):
         form.save_m2m()
         obj.co_users.remove(obj.user)
         ActivityLog.record(obj, request.user, ActivityLog.Action.UPDATED)
+        notify.notify_new_activity(obj, resubmitted=True)
         telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])),
                                      resubmitted=True)
         messages.success(request, "O'zgarishlar saqlandi va qayta tasdiqlashga yuborildi.")
@@ -327,7 +331,9 @@ def teacher_list(request):
     if pos:
         users = users.filter(position=pos)
     _, results = kafedra_progress(year, users)
+    expected = control.annotate_status(results, year)
     return render(request, "activities/teacher_list.html", {
+        "expected": expected,
         "results": results, "q": q, "position": pos, "positions": Position.choices, "year": year,
     })
 
