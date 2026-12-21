@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AcademicYear, Activity, ActivityLog, Category, Checkpoint, IndividualNorm, Notification, PlanNorm
+from .models import AcademicYear, Activity, ActivityLog, Category, Checkpoint, IndividualNorm, Notification, PlanNorm, Task, TaskAssignment
 
 
 @admin.register(AcademicYear)
@@ -64,3 +64,16 @@ class NotificationAdmin(admin.ModelAdmin):
     list_display = ("created_at", "user", "kind", "text", "read_at")
     list_filter = ("kind",)
     raw_id_fields = ("user", "sender")
+
+
+class TaskAssignmentInline(admin.TabularInline):
+    model = TaskAssignment
+    extra = 0
+    raw_id_fields = ("user", "activity")
+
+
+@admin.register(Task)
+class TaskAdmin(admin.ModelAdmin):
+    list_display = ("title", "year", "deadline", "category", "created_by")
+    list_filter = ("year",)
+    inlines = [TaskAssignmentInline]

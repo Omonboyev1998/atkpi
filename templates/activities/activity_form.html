@@ -6,6 +6,9 @@
   <h1 class="text-2xl font-semibold">{{ title }}</h1>
   <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili · yuklangan ish kafedra mudiri tasdig'idan so'ng rejaga qo'shiladi.</p>
 </div>
+{% if task_a %}
+  <div class="alert alert-soft alert-primary mb-5 flex items-start gap-3"><span class="icon-[tabler--subtask] size-5 shrink-0"></span><div><span class="font-semibold">Topshiriq natijasi:</span> {{ task_a.task.title }} (muddat {{ task_a.task.deadline|date:"d.m.Y" }}). Ish tasdiqlangach topshiriq avtomatik bajarilgan deb belgilanadi.</div></div>
+{% endif %}
 {% if obj and obj.status == 'revision' %}
   <div class="alert alert-soft alert-info mb-5 flex items-start gap-3"><span class="icon-[tabler--arrow-back-up] size-5 shrink-0"></span><div><span class="font-semibold">Mudir tuzatishni so'radi:</span> {{ obj.review_comment|default:"izoh yo'q" }}</div></div>
 {% endif %}

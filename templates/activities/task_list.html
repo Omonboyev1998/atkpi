@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Topshiriqlar{% endblock %}
+{% block crumbs %}Kafedra / Topshiriqlar{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">Topshiriqlar</h1>
+    <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili</p>
+  </div>
+  <div class="flex gap-2">
+    <a class="btn btn-soft btn-secondary" href="{% url 'task_board' %}"><span class="icon-[tabler--layout-kanban] size-5"></span>Doska</a>
+    <a class="btn btn-primary" href="{% url 'task_create' %}"><span class="icon-[tabler--plus] size-5"></span>Yangi topshiriq</a>
+  </div>
+</div>
+<nav class="tabs tabs-bordered mb-5" aria-label="Filtr">
+  <a class="tab {% if f == 'active' %}tab-active{% endif %}" href="?f=active">Faol</a>
+  <a class="tab {% if f == 'overdue' %}tab-active{% endif %}" href="?f=overdue">Muddati o'tgan</a>
+  <a class="tab {% if f == 'done' %}tab-active{% endif %}" href="?f=done">Bajarilgan</a>
+  <a class="tab {% if f == 'all' %}tab-active{% endif %}" href="?f=all">Hammasi</a>
+</nav>
+<div class="card"><div class="overflow-x-auto">
+<table class="table">
+  <thead><tr><th>Topshiriq</th><th>Muddat</th><th>Faoliyat turi</th><th class="min-w-48">Bajarilish</th><th class="text-center">Tekshiruvda</th></tr></thead>
+  <tbody>
+  {% for t in tasks %}
+    <tr class="row-hover">
+      <td><a class="link link-hover link-primary font-medium" href="{% url 'task_detail' t.pk %}">{{ t.title }}</a>
+        <div class="text-base-content/50 text-xs">{{ t.created_by.short_name|default:"" }} · {{ t.created_at|date:"d.m.Y" }}</div></td>
+      <td class="whitespace-nowrap">{{ t.deadline|date:"d.m.Y" }}{% if t.overdue %} <span class="badge badge-soft badge-error badge-sm">muddati o'tgan</span>{% endif %}</td>
+      <td class="text-sm">{{ t.category.short_name|default:"— izoh bilan" }}</td>
+      <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar {% if t.percent == 100 %}progress-success{% else %}progress-primary{% endif %}" style="width: {{ t.percent }}%"></div></div><span class="text-sm whitespace-nowrap tabular-nums">{{ t.done }} / {{ t.total }}</span></div></td>
+      <td class="text-center">{% if t.submitted %}<span class="badge badge-soft badge-warning badge-sm">{{ t.submitted }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="text-base-content/60 py-10 text-center">Topshiriqlar yo'q.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

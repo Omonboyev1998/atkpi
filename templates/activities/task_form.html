@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Yangi topshiriq{% endblock %}
+{% block crumbs %}Topshiriqlar / Yangi{% endblock %}
+{% block content %}
+<h1 class="mb-5 text-2xl font-semibold">Yangi topshiriq</h1>
+<form method="post" class="grid gap-6 lg:grid-cols-12">{% csrf_token %}
+  <div class="card lg:col-span-7"><div class="card-body space-y-4">
+    {% if form.non_field_errors %}<div class="alert alert-soft alert-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% include "includes/field.html" with field=form.title %}
+    {% include "includes/field.html" with field=form.description %}
+    <div class="grid gap-4 md:grid-cols-2">
+      {% include "includes/field.html" with field=form.deadline %}
+      {% include "includes/field.html" with field=form.category %}
+    </div>
+  </div></div>
+  <div class="space-y-4 lg:col-span-5">
+    <div class="card">
+      <div class="card-header flex items-center gap-2">
+        <h2 class="card-title">Ijrochilar</h2>
+        <span class="badge badge-soft badge-primary badge-sm" id="aCount">0</span>
+        <button type="button" class="btn btn-text btn-xs ms-auto" id="aAll">Barchasini belgilash</button>
+      </div>
+      <div class="card-body pt-0">
+        <div class="max-h-80 space-y-2 overflow-y-auto" id="aList">
+          {% for cb in form.assignees %}<label class="flex cursor-pointer items-center gap-2 text-sm">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>{% endfor %}
+        </div>
+        {% for e in form.assignees.errors %}<p class="text-error mt-2 text-sm">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block"><span class="icon-[tabler--send] size-5"></span>Topshiriqni yuborish</button>
+    <a class="btn btn-soft btn-secondary btn-block" href="{% url 'task_list' %}">Bekor qilish</a>
+    <p class="text-base-content/60 text-sm">Ijrochilarga bildirishnoma (va Telegram ulanganlarga xabar) yuboriladi.</p>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var list = document.getElementById('aList'), cnt = document.getElementById('aCount');
+  function upd() { cnt.textContent = list.querySelectorAll('input:checked').length; }
+  list.addEventListener('change', upd); upd();
+  document.getElementById('aAll').addEventListener('click', function () {
+    var boxes = list.querySelectorAll('input'), all = Array.from(boxes).every(function (b) { return b.checked; });
+    boxes.forEach(function (b) { b.checked = !all; }); upd();
+  });
+})();
+</script>
+{% endblock %}

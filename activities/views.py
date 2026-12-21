@@ -20,10 +20,10 @@ from accounts import telegram
 from accounts.documents import document_sections
 from accounts.models import LanguageCertificate, Position, Role, User
 
-from . import control, exports, extract, notify, pdf
+from . import control, exports, extract, notify, pdf, tasks
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
-from .models import Activity, ActivityLog, Category, Group, IndividualNorm, PlanNorm, Status
+from .models import Activity, ActivityLog, Category, Group, IndividualNorm, PlanNorm, Status, TaskAssignment
 from .review import apply_review
 from .services import activities_for, group_comparison, kafedra_progress, monthly_dynamics, resolve_plan, teachers_queryset, user_progress
 from .shir_import import import_shir, parse_norm
@@ -44,6 +44,8 @@ def dashboard(request):
             _, all_results = kafedra_progress(year)
             ctx["chart_monthly"] = monthly_dynamics(year, user)
             ctx["chart_groups"] = group_comparison(all_results, user)
+        ctx["my_tasks"] = list(user.task_assignments.filter(task__year=year).exclude(state="done")
+                               .select_related("task")[:5]) if year else []
         ctx["revision_items"] = list(Activity.objects.filter(user=user, status=Status.REVISION)
                                      .select_related("category")[:10])
         soon = timezone.localdate() + timedelta(days=LanguageCertificate.EXPIRING_DAYS)
@@ -53,6 +55,8 @@ def dashboard(request):
         ctx["chart_monthly"] = monthly_dynamics(year)
         ctx["chart_groups"] = group_comparison(results)
         ctx["expected"] = control.annotate_status(results, year)
+        ctx["overdue_tasks"] = TaskAssignment.objects.filter(
+            task__year=year, task__deadline__lt=timezone.localdate()).exclude(state="done").count() if year else 0
         ctx["laggards"] = sorted([r for r in results if r["status"] in ("risk", "behind")], key=lambda r: r["diff"])
         results.sort(key=lambda r: (r["overall"] is None, -(r["overall"] or 0)))
         ctx["kafedra"] = results
@@ -115,6 +119,14 @@ def activity_create(request):
         cat = Category.objects.filter(code=code, is_active=True).first()
         if cat:
             initial["category"] = cat.pk
+    task_a = None
+    if request.GET.get("task", "").isdigit():
+        task_a = TaskAssignment.objects.filter(pk=int(request.GET["task"]), user=request.user) \
+            .select_related("task").first()
+        if task_a:
+            initial.setdefault("title", task_a.task.title)
+            if task_a.task.category_id:
+                initial["category"] = task_a.task.category_id
     for key, limit in (("title", 500), ("source", 300)):
         if request.GET.get(key):
             initial[key] = request.GET[key][:limit]
@@ -139,12 +151,13 @@ def activity_create(request):
         obj.co_users.remove(obj.user)
         ActivityLog.record(obj, request.user, ActivityLog.Action.CREATED)
         notify.notify_new_activity(obj)
+        tasks.link_activity(request, obj)
         telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])))
         messages.success(request, "Ish yuklandi va kafedra mudiri tasdig'iga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
         "form": form, "year": year, "hints": _category_hints(), "title": "Yangi ish yuklash",
-        "ai_enabled": extract.ai_enabled(),
+        "ai_enabled": extract.ai_enabled(), "task_a": task_a,
     })
 
 
@@ -166,6 +179,7 @@ def activity_edit(request, pk):
         form.save_m2m()
         obj.co_users.remove(obj.user)
         ActivityLog.record(obj, request.user, ActivityLog.Action.UPDATED)
+        tasks.sync_from_activity(obj)
         notify.notify_new_activity(obj, resubmitted=True)
         telegram.notify_new_activity(obj, request.build_absolute_uri(reverse("activity_detail", args=[obj.pk])),
                                      resubmitted=True)

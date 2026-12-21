@@ -17,6 +17,19 @@
     {% if request.user.is_admin_role %}Serverda <code class="kbd kbd-sm">python manage.py seed_shir</code> buyrug'ini bajaring yoki <a class="link" href="{% url 'admin:activities_academicyear_add' %}">o'quv yilini yarating</a>, so'ng <a class="link" href="{% url 'plan_import' %}">rejani Excel'dan import qiling</a>.{% else %}Administratorga murojaat qiling.{% endif %}</div></div>
 {% endif %}
 
+{% if my_tasks %}
+  <div class="card mb-6">
+    <div class="card-header flex items-center gap-2"><span class="icon-[tabler--subtask] text-primary size-5"></span><h2 class="card-title">Faol topshiriqlarim</h2><a class="link link-primary ms-auto text-sm" href="{% url 'my_tasks' %}">Hammasi</a></div>
+    <div class="card-body pt-0">
+      <ul class="divide-base-content/10 divide-y">{% for a in my_tasks %}
+        <li class="flex flex-wrap items-center gap-2 py-2.5"><span class="font-medium">{{ a.task.title }}</span>
+          <span class="badge badge-soft badge-sm {% if a.state == 'submitted' %}badge-warning{% elif a.state == 'progress' %}badge-info{% else %}badge-neutral{% endif %}">{{ a.get_state_display }}</span>
+          <span class="ms-auto text-sm {% if a.is_overdue %}text-error font-semibold{% elif a.days_left <= 3 %}text-warning{% else %}text-base-content/60{% endif %}">{{ a.task.deadline|date:"d.m.Y" }}{% if a.is_overdue %} · muddati o'tgan{% endif %}</span></li>
+      {% endfor %}</ul>
+    </div>
+  </div>
+{% endif %}
+
 {% if revision_items %}
   <div class="alert alert-soft alert-info mb-6 flex items-start gap-3"><span class="icon-[tabler--arrow-back-up] size-5 shrink-0"></span>
     <div><span class="font-semibold">{{ revision_items|length }} ta ish tuzatishga qaytarilgan:</span>
@@ -47,7 +60,8 @@
     <span class="icon-[tabler--alert-octagon] text-error size-5"></span>
     <h2 class="card-title">Orqada qolayotganlar</h2>
     <span class="text-base-content/60 text-sm">bugun kutilgan bajarilish: <b>{{ expected }}%</b></span>
-    <a class="link link-primary ms-auto text-sm" href="{% url 'checkpoints' %}">Nazorat nuqtalari</a>
+    {% if overdue_tasks %}<a class="badge badge-soft badge-error ms-auto" href="{% url 'task_list' %}?f=overdue">{{ overdue_tasks }} ta topshiriq muddati o'tgan</a>{% endif %}
+    <a class="link link-primary {% if not overdue_tasks %}ms-auto{% endif %} text-sm" href="{% url 'checkpoints' %}">Nazorat nuqtalari</a>
     {% if laggards %}<a class="btn btn-soft btn-warning btn-sm" href="{% url 'reminder' %}?laggards=1&back={{ request.path|urlencode }}"><span class="icon-[tabler--send] size-4"></span>Barchasiga eslatma</a>{% endif %}
   </div>
   <div class="card-body px-0 pt-0">

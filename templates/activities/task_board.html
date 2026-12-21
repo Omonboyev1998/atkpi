@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{% if mine %}Topshiriqlarim{% else %}Topshiriqlar doskasi{% endif %}{% endblock %}
+{% block crumbs %}{% if mine %}Mening faoliyatim / Topshiriqlarim{% else %}Topshiriqlar / Doska{% endif %}{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <h1 class="text-2xl font-semibold">{% if mine %}Topshiriqlarim{% else %}Topshiriqlar doskasi{% endif %}</h1>
+  {% if not mine %}<div class="flex gap-2"><a class="btn btn-soft btn-secondary btn-sm" href="{% url 'task_list' %}"><span class="icon-[tabler--list] size-4"></span>Ro'yxat</a><a class="btn btn-primary btn-sm" href="{% url 'task_create' %}"><span class="icon-[tabler--plus] size-4"></span>Yangi topshiriq</a></div>{% endif %}
+</div>
+<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+  {% for col in columns %}
+  <div class="bg-base-100/60 border-base-content/10 rounded-box border p-3">
+    <div class="mb-3 flex items-center gap-2 px-1">
+      <span class="status {% if col.code == 'done' %}status-success{% elif col.code == 'submitted' %}status-warning{% elif col.code == 'progress' %}status-info{% else %}status-neutral{% endif %}"></span>
+      <span class="font-medium">{{ col.label }}</span><span class="badge badge-soft badge-sm ms-auto">{{ col.items|length }}</span>
+    </div>
+    <div class="space-y-3">
+      {% for a in col.items %}
+      <div class="card {% if a.is_overdue %}border-error/40 border{% endif %}">
+        <div class="card-body gap-2 p-4">
+          <div class="font-medium leading-snug">{% if mine %}{{ a.task.title }}{% else %}<a class="link link-hover" href="{% url 'task_detail' a.task_id %}">{{ a.task.title }}</a>{% endif %}</div>
+          {% if not mine %}<div class="text-base-content/70 text-sm">{{ a.user.short_name }}</div>{% endif %}
+          {% if mine and a.task.description %}<div class="text-base-content/70 text-sm">{{ a.task.description|truncatechars:160 }}</div>{% endif %}
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="{% if a.is_overdue %}text-error font-semibold{% elif a.state != 'done' and a.days_left <= 3 %}text-warning font-semibold{% else %}text-base-content/60{% endif %} inline-flex items-center gap-1"><span class="icon-[tabler--calendar] size-3.5"></span>{{ a.task.deadline|date:"d.m.Y" }}{% if a.is_overdue %} · muddati o'tgan{% elif a.state != 'done' and a.days_left >= 0 %} · {{ a.days_left }} kun qoldi{% endif %}</span>
+            {% if a.task.category %}<span class="badge badge-soft badge-xs">{{ a.task.category.short_name|truncatechars:28 }}</span>{% endif %}
+          </div>
+          {% if a.feedback %}<div class="text-info text-xs">Mudir: {{ a.feedback }}</div>{% endif %}
+          {% if a.activity %}<a class="link link-primary text-xs" href="{% url 'activity_detail' a.activity.pk %}">Natija: {{ a.activity.get_status_display }}</a>{% endif %}
+          {% if mine and a.state != 'done' and a.state != 'submitted' %}
+            <div class="mt-1 flex flex-wrap gap-2">
+              {% if a.state == 'new' %}<form method="post" action="{% url 'assignment_action' a.pk %}">{% csrf_token %}<button class="btn btn-soft btn-info btn-xs" name="action" value="start">Boshlash</button></form>{% endif %}
+              {% if a.task.category %}
+                <a class="btn btn-primary btn-xs" href="{% url 'activity_create' %}?task={{ a.pk }}"><span class="icon-[tabler--cloud-upload] size-3.5"></span>Natijani yuklash</a>
+              {% else %}
+                <form method="post" action="{% url 'assignment_action' a.pk %}" class="w-full space-y-2">{% csrf_token %}
+                  <textarea class="textarea textarea-sm" name="note" rows="2" placeholder="Nima qilindi (qisqacha)" aria-label="Izoh"></textarea>
+                  <button class="btn btn-primary btn-xs" name="action" value="submit">Bajarildi — topshirish</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <div class="text-base-content/40 py-6 text-center text-sm">—</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

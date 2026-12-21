@@ -1,4 +1,4 @@
-"""Avtomatik eslatmalar: orqada qolayotgan o'qituvchilar va muddati tugayotgan til sertifikatlari.
+"""Avtomatik eslatmalar: orqada qolayotganlar, tugayotgan til sertifikatlari, muddati yaqin topshiriqlar.
 
 Haftada bir marta ishga tushirish tavsiya etiladi (masalan, server cron'i yoki Render Cron Job orqali):
     python manage.py send_reminders
@@ -42,5 +42,14 @@ class Command(BaseCommand):
             self.stdout.write(f"Sertifikat: {c.user.short_name} — {c.expiry_date}")
             if not dry:
                 push([c.user], text, reverse("my_documents"), Notification.Kind.WARNING)
+            sent += 1
+        from activities.models import TaskAssignment
+        for a in TaskAssignment.objects.filter(state__in=["new", "progress"], task__deadline__lte=date.today()
+                                               + timedelta(days=2)).select_related("task", "user"):
+            when = "muddati o'tgan" if a.task.deadline < date.today() else f"muddat {a.task.deadline:%d.%m.%Y}"
+            self.stdout.write(f"Topshiriq: {a.user.short_name} — {a.task.title} ({when})")
+            if not dry:
+                push([a.user], f"Topshiriq eslatmasi: «{a.task.title}» — {when}.", reverse("my_tasks"),
+                     Notification.Kind.TASK)
             sent += 1
         self.stdout.write(self.style.SUCCESS(f"{'Yuboriladigan' if dry else 'Yuborilgan'} eslatmalar: {sent}"))

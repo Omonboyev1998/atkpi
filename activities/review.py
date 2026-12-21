@@ -31,6 +31,9 @@ def apply_review(request, activity, decision, comment="", quantity=None, checked
                                      "quantity", "updated_at"])
         ActivityLog.record(activity, request.user, action, comment,
                            checklist=activity.review_checklist, bulk=bulk)
+        from .tasks import sync_from_activity
+
+        sync_from_activity(activity)
         url = request.build_absolute_uri(reverse("activity_detail", args=[activity.pk]))
         telegram.notify_reviewed(activity, url)
         notify_in_app_reviewed(activity, url)

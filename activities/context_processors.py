@@ -31,6 +31,8 @@ def site(request):
         unread = user.notifications.filter(read_at__isnull=True)
         ctx["unread_count"] = unread.count()
         ctx["latest_notifications"] = list(user.notifications.all()[:6])
+        if user.is_teacher:
+            ctx["active_task_count"] = user.task_assignments.filter(state__in=["new", "progress"]).count()
         ctx["selected_year"] = get_selected_year(request)
         if user.can_review:
             qs = Activity.objects.filter(status=Status.PENDING)

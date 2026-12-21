@@ -290,3 +290,69 @@ class Notification(models.Model):
 
     def __str__(self):
         return self.text[:60]
+
+
+class Task(models.Model):
+    """Mudir bergan topshiriq."""
+
+    year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name="tasks", verbose_name="O'quv yili")
+    title = models.CharField("Topshiriq", max_length=300)
+    description = models.TextField("Batafsil", blank=True)
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="tasks",
+                                 verbose_name="Natija qaysi faoliyat turi sifatida yuklanadi",
+                                 help_text="Tanlansa, o'qituvchi shu turdagi ishni yuklaydi va u rejaga ham yoziladi. "
+                                           "Bo'sh qolsa — izoh bilan topshiriladi.")
+    deadline = models.DateField("Muddat")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="created_tasks", verbose_name="Kim berdi")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["deadline", "pk"]
+        verbose_name = "Topshiriq"
+        verbose_name_plural = "Topshiriqlar"
+
+    def __str__(self):
+        return self.title
+
+
+class TaskAssignment(models.Model):
+    """Topshiriqning bitta ijrochisi va uning holati."""
+
+    class State(models.TextChoices):
+        NEW = "new", "Yangi"
+        PROGRESS = "progress", "Bajarilmoqda"
+        SUBMITTED = "submitted", "Tekshiruvda"
+        DONE = "done", "Bajarildi"
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="assignments")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="task_assignments",
+                             verbose_name="Ijrochi")
+    state = models.CharField("Holati", max_length=10, choices=State.choices, default=State.NEW)
+    activity = models.ForeignKey(Activity, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="task_assignments", verbose_name="Natija (yuklangan ish)")
+    note = models.TextField("Ijrochi izohi", blank=True)
+    feedback = models.TextField("Mudir izohi", blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("task", "user")
+        ordering = ["task__deadline", "pk"]
+        verbose_name = "Topshiriq ijrochisi"
+        verbose_name_plural = "Topshiriq ijrochilari"
+
+    def __str__(self):
+        return f"{self.task} — {self.user}"
+
+    @property
+    def is_overdue(self):
+        from datetime import date
+
+        return self.state != self.State.DONE and self.task.deadline < date.today()
+
+    @property
+    def days_left(self):
+        from datetime import date
+
+        return (self.task.deadline - date.today()).days

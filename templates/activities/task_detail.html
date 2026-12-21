@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title|truncatechars:40 }}{% endblock %}
+{% block crumbs %}Topshiriqlar / {{ task.title|truncatechars:40 }}{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-wrap items-start gap-3">
+  <div class="me-auto">
+    <h1 class="text-2xl font-semibold">{{ task.title }}</h1>
+    <p class="text-base-content/60 mt-1">Muddat: <b class="text-base-content">{{ task.deadline|date:"d.m.Y" }}</b> · {{ task.category.short_name|default:"izoh bilan topshiriladi" }} · {{ task.created_by.short_name|default:"" }}</p>
+  </div>
+  <a class="btn btn-soft btn-warning btn-sm" href="{% url 'reminder' %}?ids={% for a in items %}{% if a.state != 'done' %}{{ a.user_id }},{% endif %}{% endfor %}&back={{ request.path|urlencode }}"><span class="icon-[tabler--send] size-4"></span>Bajarmaganlarga eslatma</a>
+  <form method="post" action="{% url 'task_delete' task.pk %}" onsubmit="return confirm('Topshiriq o\'chirilsinmi?')">{% csrf_token %}<button class="btn btn-soft btn-error btn-sm btn-square" aria-label="O'chirish" title="O'chirish"><span class="icon-[tabler--trash] size-4"></span></button></form>
+</div>
+{% if task.description %}<div class="card mb-5"><div class="card-body">{{ task.description|linebreaksbr }}</div></div>{% endif %}
+<div class="card"><div class="overflow-x-auto">
+<table class="table">
+  <thead><tr><th>Ijrochi</th><th>Holati</th><th>Natija</th><th class="min-w-72">Baholash</th></tr></thead>
+  <tbody>
+  {% for a in items %}
+    <tr class="row-hover">
+      <td class="whitespace-nowrap"><a class="link link-hover" href="{% url 'teacher_detail' a.user.pk %}">{{ a.user.short_name }}</a></td>
+      <td class="whitespace-nowrap"><span class="badge badge-soft badge-sm {% if a.state == 'done' %}badge-success{% elif a.state == 'submitted' %}badge-warning{% elif a.state == 'progress' %}badge-info{% else %}badge-neutral{% endif %}">{{ a.get_state_display }}</span>
+        {% if a.is_overdue %}<span class="badge badge-soft badge-error badge-sm">muddati o'tgan</span>{% endif %}</td>
+      <td class="text-sm">{% if a.activity %}<a class="link link-primary" href="{% url 'activity_detail' a.activity.pk %}">{{ a.activity.title|truncatechars:50 }}</a> <span class="text-base-content/50">({{ a.activity.get_status_display }})</span>{% elif a.note %}{{ a.note|truncatechars:120 }}{% else %}<span class="text-base-content/40">—</span>{% endif %}
+        {% if a.feedback %}<div class="text-base-content/60 mt-1 text-xs">Mudir: {{ a.feedback }}</div>{% endif %}</td>
+      <td>
+        {% if a.state == 'submitted' and not a.activity %}
+        <form method="post" action="{% url 'assignment_review' a.pk %}" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input class="input input-sm w-44" name="feedback" placeholder="Izoh (ixtiyoriy)" aria-label="Izoh">
+          <button class="btn btn-success btn-sm" name="decision" value="accept">Qabul qilish</button>
+          <button class="btn btn-soft btn-info btn-sm" name="decision" value="return">Qaytarish</button>
+        </form>
+        {% elif a.state == 'submitted' and a.activity %}<span class="text-base-content/60 text-sm">ish tasdiqlanganda avtomatik bajariladi — <a class="link" href="{% url 'activity_detail' a.activity.pk %}">ko'rib chiqish</a></span>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

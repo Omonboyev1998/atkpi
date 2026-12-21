@@ -634,3 +634,94 @@ class ControlTests(TestCase):
         call_command("send_reminders", "--dry-run", verbosity=0)
         self.client.force_login(self.po)
         self.assertEqual(self.client.get(reverse("documents_control")).status_code, 403)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class TaskTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.a = User.objects.create_user("a", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.b = User.objects.create_user("b", password="x", role=Role.PO, position=Position.ASSISTENT)
+
+    def _create(self, **extra):
+        from datetime import date, timedelta
+        self.client.force_login(self.mudir)
+        data = {"title": "Ma'rifat soati o'tkazish", "deadline": (date.today() + timedelta(days=7)).isoformat(),
+                "assignees": [self.a.pk, self.b.pk]}
+        data.update(extra)
+        r = self.client.post(reverse("task_create"), data)
+        self.assertEqual(r.status_code, 302, getattr(r, "context", {}) and r.context["form"].errors)
+        from .models import Task
+        return Task.objects.latest("pk")
+
+    def test_task_with_category_completed_by_approval(self):
+        from .models import Notification, TaskAssignment
+        cat = Category.objects.get(code="MM01")
+        task = self._create(category=cat.pk)
+        self.assertEqual(Notification.objects.filter(kind="task").count(), 2)
+        asg = TaskAssignment.objects.get(task=task, user=self.a)
+        self.client.force_login(self.a)
+        r = self.client.get(reverse("activity_create") + f"?task={asg.pk}")
+        self.assertEqual(r.context["form"].initial["category"], cat.pk)
+        r = self.client.post(reverse("activity_create") + f"?task={asg.pk}", {
+            "category": cat.pk, "title": task.title, "date": "2026-11-01", "quantity": "1",
+            "file": SimpleUploadedFile("m.pdf", b"%PDF-1.4", content_type="application/pdf")})
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "submitted")
+        act = asg.activity
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "revision", "comment": "Rasm yo'q"})
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "progress")
+        act.status = Status.PENDING
+        act.save()
+        self.client.post(reverse("activity_detail", args=[act.pk]), approve_data(act))
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "done")
+        self.assertIsNotNone(asg.completed_at)
+
+    def test_task_without_category_note_flow(self):
+        from .models import TaskAssignment
+        task = self._create(title="Kafedra yig'ilishi bayonnomasini topshirish")
+        asg = TaskAssignment.objects.get(task=task, user=self.b)
+        self.client.force_login(self.b)
+        self.client.post(reverse("assignment_action", args=[asg.pk]), {"action": "start"})
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "progress")
+        self.client.post(reverse("assignment_action", args=[asg.pk]), {"action": "submit", "note": ""})
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "progress")  # izohsiz bo'lmaydi
+        self.client.post(reverse("assignment_action", args=[asg.pk]), {"action": "submit", "note": "Topshirildi"})
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "submitted")
+        # boshqa o'qituvchi birovning topshirig'iga tegolmaydi
+        self.client.force_login(self.a)
+        self.assertEqual(self.client.post(reverse("assignment_action", args=[asg.pk]), {"action": "start"}).status_code, 403)
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("assignment_review", args=[asg.pk]), {"decision": "return", "feedback": "Imzo yo'q"})
+        asg.refresh_from_db()
+        self.assertEqual((asg.state, asg.feedback), ("progress", "Imzo yo'q"))
+        asg.state = "submitted"
+        asg.save()
+        self.client.post(reverse("assignment_review", args=[asg.pk]), {"decision": "accept"})
+        asg.refresh_from_db()
+        self.assertEqual(asg.state, "done")
+
+    def test_pages_and_permissions(self):
+        from datetime import date
+        task = self._create()
+        self.client.force_login(self.mudir)
+        for name, args in [("task_list", []), ("task_board", []), ("task_detail", [task.pk])]:
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200)
+        self.assertEqual(self.client.get(reverse("task_list") + "?f=overdue").status_code, 200)
+        r = self.client.post(reverse("task_create"), {"title": "X", "deadline": "2020-01-01", "assignees": [self.a.pk]})
+        self.assertEqual(r.status_code, 200)  # o'tgan muddat
+        self.client.force_login(self.a)
+        r = self.client.get(reverse("my_tasks"))
+        self.assertContains(r, "Ma&#x27;rifat soati")
+        self.assertEqual(self.client.get(reverse("dashboard")).context["active_task_count"], 1)
+        self.assertEqual(self.client.get(reverse("task_list")).status_code, 403)
+        call_command("send_reminders", "--dry-run", verbosity=0)
