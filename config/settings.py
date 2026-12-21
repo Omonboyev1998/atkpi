@@ -114,6 +114,12 @@ STORAGES = {
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
 MEDIA_URL = "/media/"
 
+# FILE_STORAGE=db — fayllar diskda emas, ma'lumotlar bazasida saqlanadi
+# (diski yo'q hostinglar uchun, masalan Render'ning bepul tarifi).
+FILE_STORAGE = os.environ.get("FILE_STORAGE", "local").strip().lower()
+if FILE_STORAGE == "db":
+    STORAGES["default"] = {"BACKEND": "activities.storage.DatabaseStorage"}
+
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "20"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 
@@ -130,6 +136,7 @@ ORG_NAME = os.environ.get("ORG_NAME", "")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    # HTTPS'siz lokal sinov uchun SECURE_COOKIES=False qilib o'chirish mumkin.
+    SESSION_COOKIE_SECURE = env_bool("SECURE_COOKIES", True)
+    CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
     SECURE_CONTENT_TYPE_NOSNIFF = True

@@ -5,5 +5,12 @@ set -o errexit
 pip install -r requirements.txt
 python manage.py collectstatic --noinput
 python manage.py migrate --noinput
+
 # Faoliyat turlari va 2026-2027 SHIR rejasi (bor bo'lsa qayta yozilmaydi)
 python manage.py seed_shir --keep
+
+# Birinchi administrator: DJANGO_SUPERUSER_USERNAME, DJANGO_SUPERUSER_PASSWORD va
+# DJANGO_SUPERUSER_EMAIL berilgan bo'lsa va bunday foydalanuvchi hali yo'q bo'lsa yaratiladi.
+if [ -n "${DJANGO_SUPERUSER_USERNAME:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
+  python manage.py ensure_admin
+fi

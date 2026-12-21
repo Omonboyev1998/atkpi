@@ -19,6 +19,54 @@ from .shir_import import parse_norm
 MEDIA = tempfile.mkdtemp()
 
 
+@override_settings(STORAGES={
+    "default": {"BACKEND": "activities.storage.DatabaseStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
+class DatabaseStorageTests(TestCase):
+    """FILE_STORAGE=db rejimi: fayl bazada saqlanadi va view orqali o'qiladi."""
+
+    def test_upload_download_delete(self):
+        from .models import StoredFile
+
+        call_command("seed_shir", verbosity=0)
+        po = User.objects.create_user("po", password="x", role=Role.PO, position=Position.ASSISTENT)
+        mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        self.client.force_login(po)
+        cat = Category.objects.get(code="IL02")
+        r = self.client.post(reverse("activity_create"), {
+            "category": cat.pk, "title": "Maqola", "date": "2026-10-01", "quantity": "1",
+            "file": SimpleUploadedFile("maqola.pdf", b"%PDF-1.4 db-test", content_type="application/pdf"),
+        })
+        self.assertEqual(r.status_code, 302)
+        act = Activity.objects.get()
+        self.assertTrue(StoredFile.objects.filter(name=act.file.name).exists())
+        self.assertEqual(StoredFile.objects.get(name=act.file.name).size, len(b"%PDF-1.4 db-test"))
+
+        self.client.force_login(mudir)
+        r = self.client.get(reverse("activity_file", args=[act.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.4 db-test")
+
+        self.client.force_login(po)
+        self.client.post(reverse("activity_delete", args=[act.pk]))
+        self.assertFalse(StoredFile.objects.exists())
+
+
+class EnsureAdminTests(TestCase):
+    def test_creates_once(self):
+        import os
+        from unittest import mock
+
+        env = {"DJANGO_SUPERUSER_USERNAME": "boss", "DJANGO_SUPERUSER_PASSWORD": "Kuchli-parol-2026",
+               "DJANGO_SUPERUSER_EMAIL": "boss@example.com"}
+        with mock.patch.dict(os.environ, env):
+            call_command("ensure_admin", verbosity=0)
+            call_command("ensure_admin", verbosity=0)  # ikkinchi marta xato bermasligi kerak
+        u = User.objects.get(username="boss")
+        self.assertTrue(u.is_admin_role and u.is_superuser and u.check_password("Kuchli-parol-2026"))
+
+
 class ParseNormTests(TestCase):
     def test_values(self):
         self.assertEqual(parse_norm(2), (Decimal("2"), "2"))

@@ -77,12 +77,26 @@ FlyonUI JavaScript fayli (`static/vendor/flyonui/flyonui.js`) yon menyu va tabla
 
 ## Serverga joylash (Render)
 
-`render.yaml` tayyor: web-xizmat, PostgreSQL bazasi va yuklangan hujjatlar uchun doimiy disk.
-Render'da *New → Blueprint* orqali repozitoriyani ulang. Muhit o'zgaruvchilari `.env.example` faylida.
-Birinchi administratorni Render Shell'da `python manage.py createsuperuser` bilan yarating.
+`render.yaml` bepul tarifga moslangan: bepul web-xizmat va bepul PostgreSQL.
 
-> Yuklangan hujjatlar `MEDIA_ROOT` papkasida saqlanadi va ochiq havola orqali berilmaydi — faqat egasi,
-> kafedra mudiri va administrator ko'ra oladi.
+1. https://dashboard.render.com → **New → Blueprint** → GitHub'dagi `atkpi` repozitoriyasini tanlang.
+2. Render uchta qiymatni so'raydi — birinchi administrator uchun:
+   `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_PASSWORD` (kamida 8 belgi, oddiy bo'lmasin),
+   `DJANGO_SUPERUSER_EMAIL`.
+3. **Apply** — yig'ish 3–5 daqiqa davom etadi. Tayyor bo'lgach `https://kafedra-xxxx.onrender.com`
+   manzilida shu login bilan kiring.
+
+Bepul tarif xususiyatlari:
+
+* **Disk yo'q**, shuning uchun `FILE_STORAGE=db`: yuklangan hujjatlar va rasmlar PostgreSQL bazasida saqlanadi
+  (`activities.storage.DatabaseStorage`). Fayl hajmi chegarasi `MAX_UPLOAD_MB=10`.
+* **Bepul PostgreSQL 30 kundan keyin to'xtaydi** (1 GB). Uzoq muddat ishlatish uchun bazani pullik tarifga
+  o'tkazing yoki `DATABASE_URL` ni boshqa PostgreSQL xizmatiga yo'naltiring.
+* Xizmat 15 daqiqa so'rovsiz qolsa uxlaydi; keyingi ochilishda ~1 daqiqa kutiladi.
+
+O'z serveringizda (VPS) diskda saqlash uchun `FILE_STORAGE` ni bermang yoki `local` qiling.
+
+> Yuklangan hujjatlar ochiq havola orqali berilmaydi — faqat egasi, kafedra mudiri va administrator ko'ra oladi.
 
 ## Loyiha tuzilishi
 

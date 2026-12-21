@@ -7,6 +7,22 @@ from django.db import models
 from accounts.models import Position
 
 
+class StoredFile(models.Model):
+    """FILE_STORAGE=db bo'lganda yuklangan fayllar shu jadvalda saqlanadi (activities.storage)."""
+
+    name = models.CharField(max_length=255, unique=True)
+    content = models.BinaryField()
+    size = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Saqlangan fayl"
+        verbose_name_plural = "Saqlangan fayllar"
+
+    def __str__(self):
+        return self.name
+
+
 class AcademicYear(models.Model):
     name = models.CharField("O'quv yili", max_length=9, unique=True, help_text="Masalan: 2026-2027")
     start_date = models.DateField("Boshlanishi")

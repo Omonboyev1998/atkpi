@@ -1,9 +1,14 @@
+# Render Blueprint — bepul tarif uchun.
+# Render: New -> Blueprint -> shu repozitoriyani tanlang.
+# Yaratishda Render administrator login/parol/email so'raydi (sync: false qiymatlar).
 services:
   - type: web
     name: kafedra
     runtime: python
+    plan: free
     buildCommand: ./build.sh
-    startCommand: gunicorn config.wsgi:application
+    startCommand: gunicorn config.wsgi:application --workers 2 --timeout 120
+    healthCheckPath: /login/
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
@@ -15,14 +20,22 @@ services:
         fromDatabase:
           name: kafedra-db
           property: connectionString
-      - key: MEDIA_ROOT
-        value: /var/data/media
+      # Bepul tarifda disk yo'q — hujjatlar PostgreSQL'da saqlanadi
+      - key: FILE_STORAGE
+        value: db
+      - key: MAX_UPLOAD_MB
+        value: "10"
       - key: KAFEDRA_NAME
         value: Kafedra
-    disk:
-      name: media
-      mountPath: /var/data
-      sizeGB: 1
+      - key: SITE_TITLE
+        value: Kafedra faoliyati
+      # Birinchi administrator (build vaqtida bir marta yaratiladi)
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
 
 databases:
   - name: kafedra-db
