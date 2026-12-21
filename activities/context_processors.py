@@ -34,9 +34,7 @@ def site(request):
         if user.is_teacher:
             ctx["active_task_count"] = user.task_assignments.filter(state__in=["new", "progress"]).count()
         ctx["selected_year"] = get_selected_year(request)
-        if user.can_review:
-            qs = Activity.objects.filter(status=Status.PENDING)
-            if not user.is_admin_role:
-                qs = qs.exclude(user=user).exclude(co_users=user)
-            ctx["pending_review_count"] = qs.count()
+        if user.can_review_any:
+            from .review import pending_for
+            ctx["pending_review_count"] = pending_for(user).count()
     return ctx

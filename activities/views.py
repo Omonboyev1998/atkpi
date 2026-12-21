@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.decorators import role_required, teacher_required
+from accounts.decorators import reviewer_required, role_required, teacher_required
 from accounts import telegram
 from accounts.documents import document_sections
 from accounts.models import LanguageCertificate, Position, Role, User
@@ -221,7 +221,7 @@ def activity_detail(request, pk):
             messages.success(request, msg)
             nxt = _next_pending(request.user, exclude=obj.pk)
             return redirect("activity_detail", pk=nxt.pk) if nxt and request.POST.get("next") else redirect("review_queue")
-    logs = obj.logs.select_related("actor")[:30] if (request.user.can_review or obj.is_participant(request.user)) else []
+    logs = obj.logs.select_related("actor")[:30] if obj.can_view(request.user) else []
     return render(request, "activities/activity_detail.html", {
         "obj": obj, "form": form, "inline": obj.file_ext in INLINE_TYPES, "logs": logs,
         "can_delete": obj.can_delete(request.user),
@@ -267,10 +267,8 @@ def _category_hints():
 
 
 def _pending_for(user):
-    qs = Activity.objects.filter(status=Status.PENDING).select_related("user", "category", "year")
-    if not user.is_admin_role:
-        qs = qs.exclude(user=user).exclude(co_users=user)
-    return qs.order_by("created_at").distinct()
+    from .review import pending_for
+    return pending_for(user)
 
 
 def _next_pending(user, exclude=None):
@@ -281,7 +279,7 @@ def _next_pending(user, exclude=None):
 
 
 # ---------------------------------------------------------------- mudir
-@role_required(Role.MUDIR)
+@reviewer_required
 def review_queue(request):
     qs = _pending_for(request.user)
     teacher = request.GET.get("teacher", "")
@@ -294,11 +292,12 @@ def review_queue(request):
               .select_related("user", "category").order_by("-reviewed_at")[:10])
     return render(request, "activities/review_queue.html", {
         "items": qs, "recent": recent, "teacher": teacher, "group": group,
-        "teachers": teachers_queryset(), "groups": Group.choices,
+        "teachers": teachers_queryset(), "groups": [g for g in Group.choices if request.user.review_groups is None
+                                                    or g[0] in request.user.review_groups],
     })
 
 
-@role_required(Role.MUDIR)
+@reviewer_required
 @require_POST
 def review_bulk(request):
     """Tanlangan ishlarni birdaniga tasdiqlash (tekshiruv ro'yxati 'ommaviy' deb qayd etiladi)."""

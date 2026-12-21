@@ -88,3 +88,17 @@ class PeriodicReportAdmin(admin.ModelAdmin):
 class TeacherNoteAdmin(admin.ModelAdmin):
     list_display = ("teacher", "kind", "author", "visible_to_teacher", "created_at")
     list_filter = ("kind", "visible_to_teacher")
+
+
+from .models import Delegation, ReviewerAssignment  # noqa: E402
+
+
+@admin.register(ReviewerAssignment)
+class ReviewerAssignmentAdmin(admin.ModelAdmin):
+    list_display = ("user", "group", "created_at")
+    list_filter = ("group",)
+
+
+@admin.register(Delegation)
+class DelegationAdmin(admin.ModelAdmin):
+    list_display = ("deputy", "start_date", "end_date", "reason", "created_by")

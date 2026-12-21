@@ -141,8 +141,42 @@ class User(AbstractUser):
         return self.role in (Role.MUDIR, Role.PO)
 
     @property
+    def active_delegation(self):
+        """Bugun amalda bo'lgan vakolat (PO mudir vazifasini bajaruvchi bo'lsa)."""
+        if not hasattr(self, "_active_delegation"):
+            self._active_delegation = None
+            if self.pk and self.role == Role.PO:
+                from django.utils import timezone
+
+                today = timezone.localdate()
+                self._active_delegation = self.delegations.filter(start_date__lte=today, end_date__gte=today).first()
+        return self._active_delegation
+
+    @property
+    def is_acting_mudir(self):
+        return self.active_delegation is not None
+
+    @property
     def can_review(self):
-        return self.is_admin_role or self.is_mudir
+        """To'liq mudir huquqlari: administrator, mudir yoki vakolat berilgan o'rinbosar."""
+        return self.is_admin_role or self.is_mudir or self.is_acting_mudir
+
+    @property
+    def review_groups(self):
+        """None — barcha yo'nalishlar; aks holda mas'ul bo'lgan yo'nalishlar ro'yxati."""
+        if self.can_review:
+            return None
+        if not hasattr(self, "_review_groups"):
+            self._review_groups = list(self.review_assignments.values_list("group", flat=True)) if self.pk else []
+        return self._review_groups
+
+    @property
+    def is_group_reviewer(self):
+        return not self.can_review and bool(self.review_groups)
+
+    @property
+    def can_review_any(self):
+        return self.can_review or self.is_group_reviewer
 
     PROFILE_FIELDS = [
         "last_name", "first_name", "middle_name", "email", "phone", "birth_date", "position",

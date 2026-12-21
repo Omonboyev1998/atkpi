@@ -86,11 +86,21 @@ def notify(users, text):
 # --------------------------------------------------------------------------- hodisalar
 
 def reviewers_for(activity):
-    """Ishni ko'rib chiqadiganlar: kafedra mudiri(lar); mudir ishtirokchi bo'lsa — administratorlar."""
+    """Ishni ko'rib chiqadiganlar: mudir(lar), vakolatli o'rinbosar va shu yo'nalish mas'ullari.
+    Ularning hammasi ishtirokchi bo'lsa — administratorlar."""
+    from django.db.models import Q
+    from django.utils import timezone
+
+    today = timezone.localdate()
     participants = {activity.user_id, *activity.co_users.values_list("pk", flat=True)}
-    mudirs = [u for u in User.objects.filter(is_active=True, role=Role.MUDIR) if u.pk not in participants]
-    if mudirs:
-        return mudirs
+    qs = User.objects.filter(is_active=True).filter(
+        Q(role=Role.MUDIR)
+        | Q(role=Role.PO, delegations__start_date__lte=today, delegations__end_date__gte=today)
+        | Q(role=Role.PO, review_assignments__group=activity.category.group)
+    ).distinct()
+    people = [u for u in qs if u.pk not in participants]
+    if people:
+        return people
     return list(User.objects.filter(is_active=True, role=Role.ADMIN))
 
 

@@ -47,3 +47,16 @@ def notify_in_app_reviewed(activity, url):
     except ImportError:
         return
     notify_reviewed(activity, url)
+
+
+def pending_for(user):
+    """Foydalanuvchi ko'rib chiqishi kerak bo'lgan kutilayotgan ishlar."""
+    from .models import Activity, Status
+
+    qs = Activity.objects.filter(status=Status.PENDING).select_related("user", "category", "year")
+    groups = user.review_groups
+    if groups is not None:
+        qs = qs.filter(category__group__in=groups)
+    if not user.is_admin_role:
+        qs = qs.exclude(user=user).exclude(co_users=user)
+    return qs.order_by("created_at").distinct()

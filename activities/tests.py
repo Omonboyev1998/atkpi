@@ -1,6 +1,6 @@
 import shutil
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -806,3 +806,87 @@ class EvaluationTests(TestCase):
         note = TeacherNote.objects.get(text="Ichki qayd matni")
         self.client.post(reverse("note_delete", args=[note.pk]))
         self.assertEqual(TeacherNote.objects.count(), 1)
+
+
+class DelegationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.a = User.objects.create_user("a", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.b = User.objects.create_user("b", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.c = User.objects.create_user("c", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.ilmiy = Category.objects.get(code="IL01")
+        cls.mm = Category.objects.get(code="MM01")
+
+    def _act(self, user, cat):
+        return Activity.objects.create(user=user, year=self.year, category=cat, title="Ish", date=date(2026, 11, 1),
+                                       quantity=1, status=Status.PENDING)
+
+    def test_group_reviewer_scope(self):
+        from .models import Notification
+        self.client.force_login(self.mudir)
+        r = self.client.post(reverse("delegation"), {"r-user": self.a.pk, "r-group": "ilmiy"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Notification.objects.filter(user=self.a).exists())
+        il_b, mm_b, il_a = self._act(self.b, self.ilmiy), self._act(self.b, self.mm), self._act(self.a, self.ilmiy)
+        a = User.objects.get(pk=self.a.pk)
+        self.assertTrue(a.is_group_reviewer)
+        self.assertFalse(a.can_review)
+        self.assertTrue(il_b.can_review(a))
+        self.assertFalse(mm_b.can_review(a))
+        self.assertFalse(il_a.can_review(a))
+        self.client.force_login(self.a)
+        r = self.client.get(reverse("review_queue"))
+        self.assertEqual([x.pk for x in r.context["items"]], [il_b.pk])
+        self.assertEqual(r.context["pending_review_count"], 1)
+        self.assertEqual(self.client.get(reverse("activity_detail", args=[mm_b.pk])).status_code, 403)
+        self.client.post(reverse("activity_detail", args=[il_b.pk]), approve_data(il_b))
+        il_b.refresh_from_db()
+        self.assertEqual(il_b.status, Status.APPROVED)
+        # mudir sahifalari yopiq
+        self.assertEqual(self.client.get(reverse("teacher_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("delegation")).status_code, 403)
+        # yangi ilmiy ish haqida mas'ulga xabar boradi
+        from accounts.telegram import reviewers_for
+        self.assertIn(self.a, reviewers_for(self._act(self.c, self.ilmiy)))
+        self.assertNotIn(self.a, reviewers_for(self._act(self.c, self.mm)))
+
+    def test_deputy_delegation(self):
+        from django.utils import timezone
+        from .models import Delegation
+        today = timezone.localdate()
+        self.client.force_login(self.mudir)
+        r = self.client.post(reverse("delegation"), {"d-deputy": self.b.pk, "d-start_date": today.isoformat(),
+                                                     "d-end_date": (today + timedelta(days=5)).isoformat(),
+                                                     "d-reason": "Xizmat safari"})
+        self.assertEqual(r.status_code, 302)
+        # ustma-ust vakolat rad etiladi
+        r = self.client.post(reverse("delegation"), {"d-deputy": self.c.pk, "d-start_date": today.isoformat(),
+                                                     "d-end_date": today.isoformat()})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Delegation.objects.count(), 1)
+        b = User.objects.get(pk=self.b.pk)
+        self.assertTrue(b.is_acting_mudir and b.can_review)
+        own, other = self._act(self.b, self.mm), self._act(self.c, self.mm)
+        self.assertFalse(own.can_review(b))
+        self.assertTrue(other.can_review(b))
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get(reverse("teacher_list")).status_code, 200)
+        self.assertContains(self.client.get(reverse("dashboard")), "Mudir v.b.")
+        self.assertEqual(self.client.get(reverse("delegation")).status_code, 403)
+        # mudir vakolatni tugatadi
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("delegation_end", args=[Delegation.objects.get().pk]))
+        b = User.objects.get(pk=self.b.pk)
+        self.assertFalse(b.is_acting_mudir)
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get(reverse("teacher_list")).status_code, 403)
+
+    def test_future_delegation_not_active(self):
+        from django.utils import timezone
+        from .models import Delegation
+        today = timezone.localdate()
+        Delegation.objects.create(deputy=self.b, start_date=today + timedelta(days=3), end_date=today + timedelta(days=6))
+        self.assertFalse(User.objects.get(pk=self.b.pk).is_acting_mudir)

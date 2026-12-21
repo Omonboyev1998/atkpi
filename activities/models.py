@@ -193,12 +193,16 @@ class Activity(models.Model):
     def is_participant(self, user):
         return user.pk == self.user_id or self.is_coauthor(user)
 
+    def _in_scope(self, user):
+        groups = user.review_groups
+        return groups is None or self.category.group in groups
+
     def can_view(self, user):
-        return user.can_review or self.is_participant(user)
+        return self.is_participant(user) or (user.can_review_any and self._in_scope(user))
 
     def can_review(self, user):
-        # Mudir o'zi muallif yoki hammuallif bo'lgan ishni tasdiqlay olmaydi — buni administrator qiladi.
-        return user.can_review and (user.is_admin_role or not self.is_participant(user))
+        # Hech kim o'zi muallif yoki hammuallif bo'lgan ishni tasdiqlay olmaydi — buni administrator qiladi.
+        return user.can_review_any and self._in_scope(user) and (user.is_admin_role or not self.is_participant(user))
 
     @property
     def file_ext(self):
@@ -404,3 +408,49 @@ class TeacherNote(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.text[:40]}"
+
+
+class ReviewerAssignment(models.Model):
+    """Yo'nalish bo'yicha mas'ul: shu guruhdagi ishlarni ko'rib chiqadi (o'zinikini emas)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="review_assignments",
+                             verbose_name="Mas'ul")
+    group = models.CharField("Yo'nalish", max_length=10, choices=Group.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("user", "group")]
+        ordering = ["group", "user__last_name"]
+        verbose_name = "Yo'nalish mas'uli"
+        verbose_name_plural = "Yo'nalish mas'ullari"
+
+    def __str__(self):
+        return f"{self.user} — {self.get_group_display()}"
+
+
+class Delegation(models.Model):
+    """Mudir yo'qligida o'rinbosarga vakolat: shu davrda mudir huquqlari bilan ishlaydi."""
+
+    deputy = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="delegations",
+                               verbose_name="O'rinbosar")
+    start_date = models.DateField("Boshlanishi")
+    end_date = models.DateField("Tugashi")
+    reason = models.CharField("Sababi", max_length=200, blank=True, help_text="Masalan: xizmat safari, ta'til")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+        verbose_name = "Vakolat berish"
+        verbose_name_plural = "Vakolat berishlar"
+
+    def __str__(self):
+        return f"{self.deputy} ({self.start_date:%d.%m.%Y}–{self.end_date:%d.%m.%Y})"
+
+    @property
+    def state(self):
+        from django.utils import timezone
+        today = timezone.localdate()
+        if self.end_date < today:
+            return "past"
+        return "active" if self.start_date <= today else "future"

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Vakolatlar{% endblock %}
+{% block crumbs %}Kafedra / Vakolatlar{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Vakolatni taqsimlash</h1>
+  <p class="text-base-content/60 mt-1">Yo'nalish mas'ullari o'z yo'nalishidagi ishlarni ko'rib chiqadi. O'rinbosar esa belgilangan davrda mudirning barcha huquqlari bilan ishlaydi. Hech kim o'z ishini tasdiqlay olmaydi.</p>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-12">
+  <div class="card h-fit lg:col-span-7">
+    <div class="card-header"><h2 class="card-title"><span class="icon-[tabler--sitemap] me-1 size-5 align-[-4px]"></span>Yo'nalish mas'ullari</h2></div>
+    <div class="card-body space-y-4 pt-0">
+      {% for code, label, items in by_group %}
+      <div>
+        <div class="text-base-content/60 mb-1.5 text-sm font-medium">{{ label }}</div>
+        <div class="flex flex-wrap gap-2">
+          {% for a in items %}
+          <form method="post" action="{% url 'reviewer_delete' a.pk %}" class="badge badge-soft badge-primary badge-lg gap-1 pe-1" onsubmit="return confirm('Mas\'uliyatdan ozod qilinsinmi?')">{% csrf_token %}
+            {{ a.user.short_name }}<button class="btn btn-text btn-circle btn-xs" aria-label="Olib tashlash"><span class="icon-[tabler--x] size-3.5"></span></button>
+          </form>
+          {% empty %}<span class="text-base-content/50 text-sm">Belgilanmagan — faqat mudir ko'rib chiqadi</span>{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      <form method="post" class="border-base-content/10 grid gap-3 border-t pt-4 md:grid-cols-[1fr_1fr_auto] md:items-end">{% csrf_token %}
+        {% if reviewer_form.non_field_errors %}<div class="alert alert-soft alert-error md:col-span-3">{{ reviewer_form.non_field_errors|join:" " }}</div>{% endif %}
+        {% include "includes/field.html" with field=reviewer_form.user %}
+        {% include "includes/field.html" with field=reviewer_form.group %}
+        <button class="btn btn-primary"><span class="icon-[tabler--user-plus] size-5"></span>Belgilash</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card h-fit lg:col-span-5">
+    <div class="card-header"><h2 class="card-title"><span class="icon-[tabler--user-shield] me-1 size-5 align-[-4px]"></span>O'rinbosarga vakolat</h2></div>
+    <div class="card-body space-y-4 pt-0">
+      <form method="post" class="space-y-4">{% csrf_token %}
+        {% if delegation_form.non_field_errors %}<div class="alert alert-soft alert-error">{{ delegation_form.non_field_errors|join:" " }}</div>{% endif %}
+        {% include "includes/field.html" with field=delegation_form.deputy %}
+        <div class="grid gap-4 sm:grid-cols-2">
+          {% include "includes/field.html" with field=delegation_form.start_date %}
+          {% include "includes/field.html" with field=delegation_form.end_date %}
+        </div>
+        {% include "includes/field.html" with field=delegation_form.reason %}
+        <button class="btn btn-primary w-full"><span class="icon-[tabler--key] size-5"></span>Vakolat berish</button>
+      </form>
+      {% if delegations %}
+      <ul class="divide-base-content/10 border-base-content/10 divide-y border-t">
+        {% for d in delegations %}
+        <li class="flex items-center gap-2 py-3">
+          <div class="min-w-0 grow">
+            <div class="font-medium">{{ d.deputy.short_name }}
+              {% if d.state == 'active' %}<span class="badge badge-soft badge-success badge-sm ms-1">amalda</span>{% elif d.state == 'future' %}<span class="badge badge-soft badge-info badge-sm ms-1">rejada</span>{% else %}<span class="badge badge-soft badge-sm ms-1">tugagan</span>{% endif %}</div>
+            <div class="text-base-content/60 text-xs">{{ d.start_date|date:"d.m.Y" }} – {{ d.end_date|date:"d.m.Y" }}{% if d.reason %} · {{ d.reason }}{% endif %}</div>
+          </div>
+          {% if d.state != 'past' %}
+          <form method="post" action="{% url 'delegation_end' d.pk %}" onsubmit="return confirm('Vakolat tugatilsinmi?')">{% csrf_token %}
+            <button class="btn btn-soft btn-error btn-sm">{% if d.state == 'future' %}Bekor qilish{% else %}Tugatish{% endif %}</button></form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

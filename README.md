@@ -146,3 +146,10 @@ static/            tayyor CSS (FlyonUI) va flyonui.js
 theme/             Tailwind/FlyonUI manba fayli va npm sozlamalari
 data/              SHIR reja 2026-2027 (Excel)
 ```
+
+## Kafedra mudiri vakolatlari (qo'shimcha)
+
+- **Reyting (KPI)** — har bir faoliyat turining bali bor (admin panelida o'zgartiriladi). Ball = tasdiqlangan miqdor × bal. 1/2-semestr va o'tgan yil bilan solishtiriladi.
+- **Davriy hisobot** — tanlangan davr (oy, semestr, yil) uchun dekanatga PDF: umumiy ko'rsatkichlar, o'qituvchilar kesimi, ishlar ro'yxati, mudir xulosasi, imzo.
+- **Mudir izohlari** — o'qituvchi profilida tavsiya, ogohlantirish yoki minnatdorchilik. O'qituvchiga ko'rinadigan izoh bildirishnoma bilan yuboriladi; yashirin izoh ichki qayd bo'lib qoladi.
+- **Vakolatlar** — yo'nalish mas'uli faqat o'z yo'nalishidagi ishlarni ko'rib chiqadi. O'rinbosar belgilangan davrda mudir huquqlari bilan ishlaydi, lekin vakolat bera olmaydi. Hech kim o'z ishini tasdiqlay olmaydi.

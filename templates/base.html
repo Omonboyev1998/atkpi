@@ -59,6 +59,11 @@
         <li><a href="{% url 'checkpoints' %}" class="{% if url == 'checkpoints' %}menu-active{% endif %}"><span class="icon-[tabler--flag] size-5"></span>Nazorat nuqtalari</a></li>
         <li><a href="{% url 'documents_control' %}" class="{% if url == 'documents_control' %}menu-active{% endif %}"><span class="icon-[tabler--file-check] size-5"></span>Hujjatlar nazorati</a></li>
         <li><a href="{% url 'audit_log' %}" class="{% if url == 'audit_log' %}menu-active{% endif %}"><span class="icon-[tabler--history] size-5"></span>Qarorlar tarixi</a></li>
+        {% if u.is_mudir or u.is_admin_role %}<li><a href="{% url 'delegation' %}" class="{% if url == 'delegation' %}menu-active{% endif %}"><span class="icon-[tabler--user-shield] size-5"></span>Vakolatlar</a></li>{% endif %}
+      {% elif u.is_group_reviewer %}
+        <li class="menu-title pt-4">Yo'nalish mas'uli</li>
+        <li><a href="{% url 'review_queue' %}" class="{% if url == 'review_queue' %}menu-active{% endif %}"><span class="icon-[tabler--checklist] size-5"></span>Tasdiqlash
+          {% if pending_review_count %}<span class="badge badge-warning badge-sm ms-auto">{{ pending_review_count }}</span>{% endif %}</a></li>
       {% endif %}
       <li class="{% if not u.can_review %}pt-1{% endif %}"><a href="{% url 'plan' %}" class="{% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}menu-active{% endif %}"><span class="icon-[tabler--clipboard-data] size-5"></span>SHIR reja normalari</a></li>
       {% if u.is_admin_role %}
@@ -75,6 +80,7 @@
       <div class="min-w-0 leading-tight">
         <div class="truncate font-medium">{{ u.short_name }}</div>
         <div class="text-base-content/60 truncate text-xs">{{ u.get_role_display }}{% if u.position %} · {{ u.get_position_display }}{% endif %}</div>
+        {% if u.is_acting_mudir %}<div class="badge badge-soft badge-success badge-xs mt-0.5" title="{{ u.active_delegation.reason }}">Mudir v.b. · {{ u.active_delegation.end_date|date:"d.m" }} gacha</div>{% endif %}
       </div>
     </div>
     <div class="flex gap-2">
