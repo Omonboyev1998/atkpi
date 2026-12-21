@@ -147,7 +147,11 @@ class Activity(models.Model):
                                    help_text="Rejaga qo'shiladigan miqdor (odatda 1)")
     source = models.CharField("Nashr / tadbir joyi", max_length=300, blank=True,
                               help_text="Jurnal, konferensiya, tashkilot yoki tadbir o'tgan joy")
-    co_authors = models.CharField("Hammualliflar / ishtirokchilar", max_length=500, blank=True)
+    co_authors = models.CharField("Boshqa hammualliflar / ishtirokchilar", max_length=500, blank=True,
+                                  help_text="Tizimda bo'lmagan hammualliflar (boshqa OTM, talabalar)")
+    co_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="coauthored_activities",
+                                      verbose_name="Kafedradagi hammualliflar",
+                                      help_text="Belgilangan hamkasblar rejasiga ham bu ish yoziladi")
     link = models.URLField("Havola (DOI, URL)", blank=True)
     description = models.TextField("Qisqa tavsif", blank=True)
     file = models.FileField("Tasdiqlovchi hujjat", upload_to=activity_file_path, blank=True)
@@ -173,12 +177,18 @@ class Activity(models.Model):
     def can_edit(self, user):
         return user.pk == self.user_id and self.status != Status.APPROVED
 
+    def is_coauthor(self, user):
+        return self.pk is not None and self.co_users.filter(pk=user.pk).exists()
+
+    def is_participant(self, user):
+        return user.pk == self.user_id or self.is_coauthor(user)
+
     def can_view(self, user):
-        return user.pk == self.user_id or user.can_review
+        return user.can_review or self.is_participant(user)
 
     def can_review(self, user):
-        # Mudir o'z ishini o'zi tasdiqlay olmaydi — buni administrator qiladi.
-        return user.can_review and (user.pk != self.user_id or user.is_admin_role)
+        # Mudir o'zi muallif yoki hammuallif bo'lgan ishni tasdiqlay olmaydi — buni administrator qiladi.
+        return user.can_review and (user.is_admin_role or not self.is_participant(user))
 
     @property
     def file_ext(self):

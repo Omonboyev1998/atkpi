@@ -11,7 +11,9 @@ class BootstrapMixin:
     def _apply_bootstrap(self):
         for field in self.fields.values():
             w = field.widget
-            if isinstance(w, forms.CheckboxInput):
+            if isinstance(w, forms.CheckboxSelectMultiple):
+                css = "checkbox checkbox-primary checkbox-sm"
+            elif isinstance(w, forms.CheckboxInput):
                 css = "checkbox checkbox-primary"
             elif isinstance(w, (forms.Select, forms.SelectMultiple)):
                 css = "select"

@@ -13,7 +13,7 @@ from django.urls import reverse
 from accounts.models import Position, Role, User
 
 from .models import AcademicYear, Activity, Category, IndividualNorm, PlanNorm, Status
-from .services import user_progress
+from .services import kafedra_progress, user_progress
 from .shir_import import parse_norm
 
 MEDIA = tempfile.mkdtemp()
@@ -46,6 +46,7 @@ class DatabaseStorageTests(TestCase):
         self.client.force_login(mudir)
         r = self.client.get(reverse("activity_file", args=[act.pk]))
         self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["X-Frame-Options"], "SAMEORIGIN")  # PDF iframe ichida ochilishi uchun
         self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.4 db-test")
 
         self.client.force_login(po)
@@ -288,3 +289,65 @@ class RatePlanTests(TestCase):
         self.assertEqual(self.client.get(reverse("report")).status_code, 200)
         self.assertEqual(self.client.get(reverse("report_export")).status_code, 200)
         self.assertEqual(self.client.get(reverse("teacher_export", args=[self.po.pk])).status_code, 200)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class CoAuthorTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.admin = User.objects.create_user("adm", password="x", role=Role.ADMIN)
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.a = User.objects.create_user("a", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.b = User.objects.create_user("b", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.c = User.objects.create_user("c", password="x", role=Role.PO, position=Position.ASSISTENT)
+        cls.cat = Category.objects.get(code="IL02")
+
+    def _upload(self, owner, co):
+        self.client.force_login(owner)
+        r = self.client.post(reverse("activity_create"), {
+            "category": self.cat.pk, "title": "Birgalikdagi maqola", "date": "2026-10-01", "quantity": "1",
+            "co_users": [u.pk for u in co],
+            "file": SimpleUploadedFile("m.pdf", b"%PDF-1.4", content_type="application/pdf")})
+        self.assertEqual(r.status_code, 302)
+        return Activity.objects.latest("pk")
+
+    def _done(self, user):
+        return next(r for r in user_progress(user, self.year)["rows"] if r.category == self.cat).done
+
+    def test_credit_goes_to_all_authors_after_approval(self):
+        act = self._upload(self.a, [self.b])
+        self.assertEqual(list(act.co_users.all()), [self.b])
+        self.assertEqual(self._done(self.b), 0)
+        row_b = next(r for r in user_progress(self.b, self.year)["rows"] if r.category == self.cat)
+        self.assertEqual(row_b.pending, 1)
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        self.assertEqual((self._done(self.a), self._done(self.b), self._done(self.c)), (1, 1, 0))
+        _, results = kafedra_progress(self.year)
+        by_user = {r["user"].pk: r for r in results}
+        row = next(x for x in by_user[self.b.pk]["rows"] if x.category == self.cat)
+        self.assertEqual(row.done, 1)
+
+    def test_coauthor_can_view_but_not_edit(self):
+        act = self._upload(self.a, [self.b])
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get(reverse("activity_detail", args=[act.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("activity_file", args=[act.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("activity_edit", args=[act.pk])).status_code, 403)
+        self.assertContains(self.client.get(reverse("activity_list")), "hammuallif")
+        self.client.force_login(self.c)
+        self.assertEqual(self.client.get(reverse("activity_detail", args=[act.pk])).status_code, 403)
+
+    def test_mudir_coauthor_cannot_approve(self):
+        act = self._upload(self.a, [self.mudir])
+        self.client.force_login(self.mudir)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.PENDING)
+        self.assertNotContains(self.client.get(reverse("review_queue")), "Birgalikdagi maqola")
+        self.client.force_login(self.admin)
+        self.client.post(reverse("activity_detail", args=[act.pk]), {"decision": "approve"})
+        act.refresh_from_db()
+        self.assertEqual(act.status, Status.APPROVED)

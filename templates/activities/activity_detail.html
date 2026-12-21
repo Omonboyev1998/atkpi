@@ -25,7 +25,8 @@
         <dt>Sana</dt><dd>{{ obj.date|date:"d.m.Y" }}</dd>
         <dt>Miqdori</dt><dd>{{ obj.quantity|num }} {{ obj.category.unit }}</dd>
         {% if obj.source %}<dt>Nashr / tadbir joyi</dt><dd>{{ obj.source }}</dd>{% endif %}
-        {% if obj.co_authors %}<dt>Hammualliflar</dt><dd>{{ obj.co_authors }}</dd>{% endif %}
+        {% with cos=obj.co_users.all %}{% if cos %}<dt>Kafedradagi hammualliflar</dt><dd><div class="flex flex-wrap gap-1">{% for c in cos %}<span class="badge badge-soft badge-primary">{{ c.short_name }}</span>{% endfor %}</div><div class="text-base-content/60 mt-1 text-xs">Ish tasdiqlansa, ularning rejasiga ham yoziladi.</div></dd>{% endif %}{% endwith %}
+        {% if obj.co_authors %}<dt>Boshqa hammualliflar</dt><dd>{{ obj.co_authors }}</dd>{% endif %}
         {% if obj.link %}<dt>Havola</dt><dd><a class="link link-primary break-all" href="{{ obj.link }}" target="_blank" rel="noopener noreferrer">{{ obj.link|truncatechars:60 }}</a></dd>{% endif %}
         {% if obj.description %}<dt>Tavsif</dt><dd>{{ obj.description|linebreaksbr }}</dd>{% endif %}
         <dt>Yuklangan</dt><dd>{{ obj.created_at|date:"d.m.Y H:i" }}</dd>

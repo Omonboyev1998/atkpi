@@ -32,6 +32,6 @@ def site(request):
         if user.can_review:
             qs = Activity.objects.filter(status=Status.PENDING)
             if not user.is_admin_role:
-                qs = qs.exclude(user=user)
+                qs = qs.exclude(user=user).exclude(co_users=user)
             ctx["pending_review_count"] = qs.count()
     return ctx

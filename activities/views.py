@@ -19,7 +19,7 @@ from . import exports
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
 from .models import Activity, Category, Group, IndividualNorm, PlanNorm, Status
-from .services import kafedra_progress, resolve_plan, teachers_queryset, user_progress
+from .services import activities_for, kafedra_progress, resolve_plan, teachers_queryset, user_progress
 from .shir_import import import_shir, parse_norm
 
 INLINE_TYPES = {"pdf", "jpg", "jpeg", "png"}
@@ -33,7 +33,7 @@ def dashboard(request):
     ctx = {"year": year}
     if user.is_teacher:
         ctx["progress"] = user_progress(user, year)
-        ctx["recent"] = Activity.objects.filter(user=user).select_related("category", "year")[:6]
+        ctx["recent"] = activities_for(user).select_related("category", "year", "user")[:6]
         soon = timezone.localdate() + timedelta(days=LanguageCertificate.EXPIRING_DAYS)
         ctx["expiring_certs"] = list(user.language_certificates.filter(expiry_date__lte=soon))
     if user.can_review:
@@ -64,7 +64,7 @@ def dashboard(request):
 @teacher_required
 def activity_list(request):
     year = get_selected_year(request)
-    qs = Activity.objects.filter(user=request.user).select_related("category", "year")
+    qs = activities_for(request.user).select_related("category", "year", "user")
     if year and request.GET.get("all") != "1":
         qs = qs.filter(year=year)
     status = request.GET.get("status", "")
@@ -93,7 +93,7 @@ def activity_create(request):
     initial = {"date": timezone.localdate(), "quantity": 1}
     if request.GET.get("category", "").isdigit():
         initial["category"] = int(request.GET["category"])
-    form = ActivityForm(request.POST or None, request.FILES or None, initial=initial)
+    form = ActivityForm(request.POST or None, request.FILES or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.user = request.user
@@ -101,6 +101,8 @@ def activity_create(request):
         if obj.file and hasattr(request.FILES.get("file"), "name"):
             obj.original_filename = request.FILES["file"].name[:255]
         obj.save()
+        form.save_m2m()
+        obj.co_users.remove(obj.user)
         messages.success(request, "Ish yuklandi va kafedra mudiri tasdig'iga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
@@ -113,7 +115,7 @@ def activity_edit(request, pk):
     obj = get_object_or_404(Activity, pk=pk)
     if not obj.can_edit(request.user):
         raise PermissionDenied
-    form = ActivityForm(request.POST or None, request.FILES or None, instance=obj)
+    form = ActivityForm(request.POST or None, request.FILES or None, instance=obj, user=request.user)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         if "file" in request.FILES:
@@ -123,6 +125,8 @@ def activity_edit(request, pk):
         obj.reviewed_by = None
         obj.reviewed_at = None
         obj.save()
+        form.save_m2m()
+        obj.co_users.remove(obj.user)
         messages.success(request, "O'zgarishlar saqlandi va qayta tasdiqlashga yuborildi.")
         return redirect("activity_detail", pk=obj.pk)
     return render(request, "activities/activity_form.html", {
@@ -191,8 +195,8 @@ def _category_hints():
 def _pending_for(user):
     qs = Activity.objects.filter(status=Status.PENDING).select_related("user", "category", "year")
     if not user.is_admin_role:
-        qs = qs.exclude(user=user)
-    return qs.order_by("created_at")
+        qs = qs.exclude(user=user).exclude(co_users=user)
+    return qs.order_by("created_at").distinct()
 
 
 def _next_pending(user, exclude=None):
@@ -242,14 +246,14 @@ def teacher_detail(request, pk):
     if not (request.user.pk == teacher.pk or request.user.can_review):
         raise PermissionDenied
     year = get_selected_year(request)
-    acts = Activity.objects.filter(user=teacher).select_related("category", "year")
+    acts = activities_for(teacher).select_related("category", "year", "user")
     if year:
         acts = acts.filter(year=year)
     counts = acts.aggregate(
-        total=Count("id"),
-        approved=Count("id", filter=Q(status=Status.APPROVED)),
-        pending=Count("id", filter=Q(status=Status.PENDING)),
-        rejected=Count("id", filter=Q(status=Status.REJECTED)),
+        total=Count("id", distinct=True),
+        approved=Count("id", filter=Q(status=Status.APPROVED), distinct=True),
+        pending=Count("id", filter=Q(status=Status.PENDING), distinct=True),
+        rejected=Count("id", filter=Q(status=Status.REJECTED), distinct=True),
     )
     ctx = {
         "teacher": teacher, "year": year, "progress": user_progress(teacher, year),
@@ -341,7 +345,7 @@ def teacher_export(request, pk):
     if not (request.user.pk == teacher.pk or request.user.can_review):
         raise PermissionDenied
     year = get_selected_year(request)
-    acts = Activity.objects.filter(user=teacher, year=year).select_related("category") if year else []
+    acts = activities_for(teacher, year).select_related("category", "user") if year else []
     return exports.teacher_xlsx(teacher, year, user_progress(teacher, year), acts)
 
 

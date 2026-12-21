@@ -10,7 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Q, Sum
 
 from accounts.models import Role, User
 
@@ -112,24 +112,35 @@ def active_categories():
     return list(Category.objects.filter(is_active=True))
 
 
-def credited_activities(year, users=None):
-    """O'qituvchiga yoziladigan ishlar: (user_id, Activity qatori) juftliklari uchun asos queryset."""
-    qs = Activity.objects.filter(year=year)
-    if users is not None:
-        qs = qs.filter(user__in=users)
-    return qs
-
-
 def _aggregate(year, users):
-    """{user_id: {category_id: done}}, {user_id: {category_id: pending_count}}"""
-    done = defaultdict(dict)
-    pending = defaultdict(dict)
-    base = credited_activities(year, users)
-    for r in base.filter(status=Status.APPROVED).values("user", "category").annotate(s=Sum("quantity")):
-        done[r["user"]][r["category"]] = r["s"]
-    for r in base.filter(status=Status.PENDING).values("user", "category").annotate(c=Count("id")):
-        pending[r["user"]][r["category"]] = r["c"]
+    """Muallif va hammualliflik bo'yicha: {user_id: {category_id: done}}, {user_id: {category_id: pending}}.
+
+    Hammuallifga ish to'liq miqdorda yoziladi (har bir muallif rejasiga).
+    """
+    done = defaultdict(lambda: defaultdict(Decimal))
+    pending = defaultdict(lambda: defaultdict(int))
+    own = Activity.objects.filter(year=year, user__in=users)
+    for r in own.filter(status=Status.APPROVED).values("user", "category").annotate(s=Sum("quantity")):
+        done[r["user"]][r["category"]] += r["s"]
+    for r in own.filter(status=Status.PENDING).values("user", "category").annotate(c=Count("id")):
+        pending[r["user"]][r["category"]] += r["c"]
+    co = Activity.co_users.through.objects.filter(activity__year=year, user__in=users) \
+        .exclude(activity__user_id=F("user_id"))
+    for r in co.filter(activity__status=Status.APPROVED).values("user", "activity__category") \
+            .annotate(s=Sum("activity__quantity")):
+        done[r["user"]][r["activity__category"]] += r["s"]
+    for r in co.filter(activity__status=Status.PENDING).values("user", "activity__category") \
+            .annotate(c=Count("id")):
+        pending[r["user"]][r["activity__category"]] += r["c"]
     return done, pending
+
+
+def activities_for(user, year=None):
+    """O'qituvchi muallif yoki hammuallif bo'lgan ishlar."""
+    qs = Activity.objects.filter(Q(user=user) | Q(co_users=user)).distinct()
+    if year:
+        qs = qs.filter(year=year)
+    return qs
 
 
 def user_progress(user, year: AcademicYear | None):

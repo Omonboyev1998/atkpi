@@ -129,6 +129,9 @@ LOGOUT_REDIRECT_URL = "login"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Hujjat (PDF) ko'rinishi o'z sahifamizdagi iframe ichida ochiladi — faqat shu sayt ichida ruxsat.
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
 # Sayt nomlari (interfeysda ko'rinadi)
 SITE_TITLE = os.environ.get("SITE_TITLE", "Kafedra faoliyati")
 KAFEDRA_NAME = os.environ.get("KAFEDRA_NAME", "Kafedra")

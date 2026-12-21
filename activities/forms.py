@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 
 from accounts.forms import DATE, BootstrapMixin
+from accounts.models import Role, User
 
 from .models import AcademicYear, Activity, Category, Group
 
@@ -27,16 +28,24 @@ def grouped_category_choices():
 class ActivityForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Activity
-        fields = ["category", "title", "date", "quantity", "source", "co_authors", "link", "description", "file"]
+        fields = ["category", "title", "date", "quantity", "source", "co_users", "co_authors", "link", "description",
+                  "file"]
         widgets = {
             "date": DATE,
             "description": forms.Textarea(attrs={"rows": 3}),
             "title": forms.TextInput(attrs={"placeholder": "Masalan: maqola nomi, tadbir mavzusi"}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["category"].queryset = Category.objects.filter(is_active=True)
+        colleagues = User.objects.filter(is_active=True, role__in=[Role.MUDIR, Role.PO])
+        if user is not None:
+            colleagues = colleagues.exclude(pk=user.pk)
+        self.fields["co_users"].queryset = colleagues.order_by("last_name", "first_name")
+        self.fields["co_users"].widget = forms.CheckboxSelectMultiple()
+        self.fields["co_users"].label_from_instance = lambda u: u.full_name
+        self.fields["co_users"].widget.choices = self.fields["co_users"].choices
         self.fields["category"].choices = grouped_category_choices()
         self.fields["file"].help_text = (
             f"PDF, Word, Excel, rasm yoki ZIP. Hajmi {settings.MAX_UPLOAD_MB} MB gacha."

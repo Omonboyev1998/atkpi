@@ -21,6 +21,21 @@
         {% include "includes/field.html" with field=form.quantity suffix=" " suffix_id="unitLbl" %}
       </div>
       {% include "includes/field.html" with field=form.source %}
+      {% with f=form.co_users %}
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="label-text">{{ f.label }}</span>
+          <span class="badge badge-soft badge-primary badge-sm" id="coCount">0</span>
+          <input type="search" id="coFilter" class="input input-sm ms-auto w-48" placeholder="Qidirish..." aria-label="Hamkasbni qidirish">
+        </div>
+        <div class="border-base-content/20 rounded-field mt-1 grid max-h-44 gap-x-4 gap-y-2 overflow-y-auto border p-3 sm:grid-cols-2" id="coList">
+          {% for cb in f %}<label class="co-item flex cursor-pointer items-center gap-2 text-sm">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>
+          {% empty %}<span class="text-base-content/60 text-sm">Kafedrada boshqa o'qituvchilar yo'q.</span>{% endfor %}
+        </div>
+        <p class="helper-text mt-1 text-sm">{{ f.help_text }}</p>
+        {% for e in f.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+      </div>
+      {% endwith %}
       <div class="grid gap-4 md:grid-cols-2">
         {% include "includes/field.html" with field=form.co_authors %}
         {% include "includes/field.html" with field=form.link %}
@@ -60,6 +75,14 @@
     if (unit) unit.textContent = h ? '(' + h.unit + ')' : '';
   }
   sel.addEventListener('change', update); update();
+
+  const list = document.getElementById('coList'), filter = document.getElementById('coFilter'), count = document.getElementById('coCount');
+  function recount() { count.textContent = list.querySelectorAll('input:checked').length; }
+  list.addEventListener('change', recount); recount();
+  filter.addEventListener('input', function () {
+    const q = filter.value.trim().toLowerCase();
+    list.querySelectorAll('.co-item').forEach(function (el) { el.classList.toggle('hidden', q && !el.textContent.toLowerCase().includes(q)); });
+  });
 })();
 </script>
 {% endblock %}

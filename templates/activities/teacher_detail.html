@@ -53,7 +53,7 @@
     <span class="badge badge-soft badge-warning">Kutilmoqda: {{ counts.pending }}</span>
     <span class="badge badge-soft badge-error">Rad etilgan: {{ counts.rejected }}</span>
   </div>
-  <div class="card">{% include "includes/activity_rows.html" with items=activities %}</div>
+  <div class="card">{% include "includes/activity_rows.html" with items=activities coauthor_view=teacher %}</div>
 </div>
 
 <div id="t-info" class="hidden" role="tabpanel" aria-labelledby="tab-info">

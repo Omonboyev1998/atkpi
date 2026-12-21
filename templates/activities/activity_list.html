@@ -18,7 +18,7 @@
   </div>
 </form>
 <div class="card">
-  {% include "includes/activity_rows.html" with items=page.object_list empty="Tanlangan o'quv yili uchun ish topilmadi." %}
+  {% include "includes/activity_rows.html" with items=page.object_list empty="Tanlangan o'quv yili uchun ish topilmadi." coauthor_view=request.user %}
 </div>
 {% if page.has_other_pages %}
 <nav class="mt-5 flex items-center justify-center gap-2" aria-label="Sahifalar">
