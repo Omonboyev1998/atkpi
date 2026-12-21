@@ -1,9 +1,10 @@
-<div data-row class="border-base-content/10 grid items-start gap-3 rounded-box border p-3 sm:grid-cols-[6.5rem_6.5rem_1fr_auto]">
+<div data-row class="group border-base-content/10 grid grid-cols-[4.75rem_auto_4.75rem_1fr_auto] items-start gap-2 border-b pb-2 sm:border-0 sm:pb-0">
   {% for h in f.hidden_fields %}{{ h }}{% endfor %}
   <div class="hidden">{{ f.DELETE }}</div>
-  {% if f.non_field_errors %}<div class="text-error text-sm sm:col-span-4">{{ f.non_field_errors|join:" " }}</div>{% endif %}
-  <div><label class="label-text" for="{{ f.start_year.id_for_label }}">Boshlangan</label>{{ f.start_year }}{% for e in f.start_year.errors %}<span class="helper-text text-error">{{ e }}</span>{% endfor %}</div>
-  <div><label class="label-text" for="{{ f.end_year.id_for_label }}">Tugagan</label>{{ f.end_year }}{% for e in f.end_year.errors %}<span class="helper-text text-error">{{ e }}</span>{% endfor %}</div>
-  <div><label class="label-text" for="{{ f.text.id_for_label }}">Ish (o'qish) joyi va lavozimi</label>{{ f.text }}{% for e in f.text.errors %}<span class="helper-text text-error">{{ e }}</span>{% endfor %}</div>
-  <button type="button" data-remove class="btn btn-text btn-circle btn-sm sm:mt-6" aria-label="Qatorni o'chirish"><span class="icon-[tabler--trash] size-4"></span></button>
+  <div>{{ f.start_year }}</div>
+  <span class="text-base-content/40 pt-2">–</span>
+  <div>{{ f.end_year }}</div>
+  <div class="order-last col-span-5 sm:order-none sm:col-span-1" title="{{ f.text.value|default:'' }}">{{ f.text }}</div>
+  <button type="button" data-remove class="btn btn-text btn-circle btn-sm text-base-content/50 hover:text-error mt-0.5" aria-label="Qatorni o'chirish"><span class="icon-[tabler--x] size-4"></span></button>
+  {% if f.errors %}<p class="text-error col-span-5 -mt-1 text-xs">{% for k, v in f.errors.items %}{{ v|join:" " }} {% endfor %}</p>{% endif %}
 </div>

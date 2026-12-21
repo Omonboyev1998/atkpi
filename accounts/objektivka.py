@@ -25,8 +25,21 @@ class ObjektivkaForm(BootstrapMixin, forms.ModelForm):
                   "science_branch", "languages", "state_awards", "deputy"]
         widgets = {"post_since": DATE, "current_post": forms.Textarea(attrs={"rows": 2})}
 
+    PLACEHOLDERS = {
+        "current_post": "Andijon davlat texnika instituti Axborot texnologiyalari kafedrasi dotsenti",
+        "birth_place": "Andijon viloyati, Asaka tumani", "nationality": "o'zbek", "party": "yo'q",
+        "science_branch": "texnika fanlari", "languages": "rus, ingliz", "state_awards": "yo'q", "deputy": "yo'q",
+    }
+    LABELS = {"current_post": "Ish joyi va lavozimi", "post_since": "Shu lavozimda qachondan",
+              "science_branch": "Ilmiy daraja sohasi", "languages": "Chet tillari",
+              "deputy": "Deputatlik / saylangan organlar"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            field.widget.attrs.setdefault("placeholder", self.PLACEHOLDERS.get(name, ""))
+            field.label = self.LABELS.get(name, field.label)
+        self.fields["current_post"].widget.attrs["rows"] = 2
         self._apply_bootstrap()
 
 
@@ -35,7 +48,8 @@ class WorkForm(BootstrapMixin, forms.ModelForm):
         model = WorkHistory
         fields = ["start_year", "end_year", "text"]
         widgets = {"start_year": forms.NumberInput(attrs={"min": 1950, "max": 2100, "placeholder": "2015"}),
-                   "end_year": forms.NumberInput(attrs={"min": 1950, "max": 2100, "placeholder": "h.v."})}
+                   "end_year": forms.NumberInput(attrs={"min": 1950, "max": 2100, "placeholder": "h.v."}),
+                   "text": forms.TextInput(attrs={"placeholder": "… universiteti … kafedrasi o'qituvchisi"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -54,12 +68,22 @@ class RelativeForm(BootstrapMixin, forms.ModelForm):
         model = Relative
         fields = ["kinship", "full_name", "maiden_name", "birth_year", "birth_place", "workplace", "residence",
                   "death_year"]
-        widgets = {"birth_year": forms.NumberInput(attrs={"min": 1900, "max": 2100}),
-                   "death_year": forms.NumberInput(attrs={"min": 1900, "max": 2100})}
+        widgets = {"birth_year": forms.NumberInput(attrs={"min": 1900, "max": 2100, "placeholder": "1965"}),
+                   "death_year": forms.NumberInput(attrs={"min": 1900, "max": 2100, "placeholder": "—"}),
+                   "full_name": forms.TextInput(attrs={"placeholder": "Karimov Vali Salimovich"}),
+                   "maiden_name": forms.TextInput(attrs={"placeholder": "ayollar uchun"}),
+                   "birth_place": forms.TextInput(attrs={"placeholder": "Farg'ona viloyati, Qo'qon shahri"}),
+                   "workplace": forms.TextInput(attrs={"placeholder": "50-maktab o'qituvchisi  ·  Pensiyada (… o'qituvchisi)"}),
+                   "residence": forms.TextInput(attrs={"placeholder": "Andijon viloyati, Asaka tumani, … MFY, 5-uy"})}
+
+    LABELS = {"full_name": "F.I.Sh.", "maiden_name": "Qizlik familiyasi", "birth_year": "Tug'ilgan yili",
+              "workplace": "Ish joyi va lavozimi", "death_year": "Vafot etgan yili"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["residence"].help_text = "Vafot etgan bo'lsa — bo'sh qoldiring"
+        for name, label in self.LABELS.items():
+            self.fields[name].label = label
+        self.fields["kinship"].choices = [("", "Tanlang")] + list(Relative.Kinship.choices)
         self._apply_bootstrap()
 
     def clean(self):
@@ -103,14 +127,31 @@ def objektivka_edit(request, uid=None):
             relatives.save()
             messages.success(request, "Ma'lumotnoma saqlandi.")
             here = reverse("objektivka") if uid is None else reverse("objektivka_of", args=[owner.pk])
-            return redirect(here + ("?download=" + request.POST["after"] if request.POST.get("after") in ("kirill", "lotin") else ""))
+            params = []
+            if request.POST.get("tab") in ("main", "work", "rel"):
+                params.append("tab=" + request.POST["tab"])
+            if request.POST.get("after") in ("kirill", "lotin"):
+                params.append("download=" + request.POST["after"])
+            return redirect(here + ("?" + "&".join(params) if params else ""))
         messages.error(request, "Ba'zi maydonlarda xato bor — qizil bilan belgilangan joylarni tekshiring.")
     else:
         # sortlangan tartibda chiqsin
         relatives.forms.sort(key=lambda f: f.instance.sort_key)
-    _, missing = collect(owner)
+    data, missing = collect(owner)
+    err = {
+        "main": bool(form.errors),
+        "work": bool(work.non_form_errors()) or any(f.errors for f in work.forms) if post is not None else False,
+        "rel": bool(relatives.non_form_errors()) or any(f.errors for f in relatives.forms) if post is not None else False,
+    }
+    tab = request.GET.get("tab") if request.GET.get("tab") in ("main", "work", "rel") else "main"
+    for key in ("main", "work", "rel"):
+        if err[key]:
+            tab = key
+            break
+    total_checks = 10
     return render(request, "accounts/objektivka.html", {
-        "form": form, "work": work, "relatives": relatives, "missing": missing, "owner": owner,
+        "form": form, "work": work, "relatives": relatives, "missing": missing, "owner": owner, "data": data,
+        "err": err, "tab": tab, "progress": max(0, round(100 * (total_checks - len(missing)) / total_checks)),
         "is_self": owner.pk == request.user.pk, "download": request.GET.get("download") if request.GET.get("download") in ("kirill", "lotin") else "",
     })
 

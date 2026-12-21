@@ -1,22 +1,26 @@
-<div data-row class="border-base-content/10 rounded-box border p-4">
+<details data-row class="rel border-base-content/10 rounded-box group border open:shadow-sm" {% if f.errors or not f.instance.pk %}open{% endif %}>
   {% for h in f.hidden_fields %}{{ h }}{% endfor %}
   <div class="hidden">{{ f.DELETE }}</div>
-  <div class="mb-3 flex items-start gap-3">
-    <div class="w-44 shrink-0">{% include "includes/field.html" with field=f.kinship %}</div>
-    <div class="grow">{% include "includes/field.html" with field=f.full_name %}</div>
-    <button type="button" data-remove class="btn btn-text btn-circle btn-sm mt-6" aria-label="Qarindoshni o'chirish"><span class="icon-[tabler--trash] size-4"></span></button>
-  </div>
-  {% if f.non_field_errors %}<div class="text-error mb-2 text-sm">{{ f.non_field_errors|join:" " }}</div>{% endif %}
-  <div class="grid gap-3 sm:grid-cols-[7rem_1fr]">
-    {% include "includes/field.html" with field=f.birth_year %}
-    {% include "includes/field.html" with field=f.birth_place %}
-  </div>
-  <div class="mt-3 space-y-3">
-    {% include "includes/field.html" with field=f.workplace %}
-    {% include "includes/field.html" with field=f.residence %}
-    <div class="grid gap-3 sm:grid-cols-2">
-      {% include "includes/field.html" with field=f.maiden_name %}
-      {% include "includes/field.html" with field=f.death_year %}
+  <summary class="hover:bg-base-200/50 flex cursor-pointer list-none items-center gap-3 rounded-box px-4 py-3 [&::-webkit-details-marker]:hidden">
+    <span class="badge badge-soft badge-primary w-28 shrink-0 justify-center" data-sum="kinship">{{ f.instance.get_kinship_display|default:"Yangi" }}</span>
+    <span class="min-w-0 grow truncate font-medium" data-sum="name">{{ f.instance.full_name|default:"" }}</span>
+    <span class="text-base-content/60 hidden text-sm tabular-nums sm:inline" data-sum="year">{{ f.instance.birth_year|default:"" }}</span>
+    {% if f.instance.death_year %}<span class="badge badge-sm">vafot etgan</span>{% endif %}
+    {% if f.errors %}<span class="badge badge-soft badge-error badge-sm">xato</span>{% endif %}
+    <span class="icon-[tabler--chevron-down] text-base-content/50 size-4 shrink-0 transition-transform group-open:rotate-180"></span>
+  </summary>
+  <div class="border-base-content/10 grid gap-3 border-t px-4 pt-3 pb-4 sm:grid-cols-6">
+    {% if f.non_field_errors %}<p class="text-error text-sm sm:col-span-6">{{ f.non_field_errors|join:" " }}</p>{% endif %}
+    {% include "includes/cfield.html" with field=f.kinship wrap="sm:col-span-2" %}
+    {% include "includes/cfield.html" with field=f.full_name wrap="sm:col-span-4" %}
+    {% include "includes/cfield.html" with field=f.birth_year wrap="sm:col-span-2" %}
+    {% include "includes/cfield.html" with field=f.birth_place wrap="sm:col-span-4" %}
+    {% include "includes/cfield.html" with field=f.workplace wrap="sm:col-span-6" %}
+    {% include "includes/cfield.html" with field=f.residence wrap="sm:col-span-6" %}
+    {% include "includes/cfield.html" with field=f.maiden_name wrap="sm:col-span-3" %}
+    {% include "includes/cfield.html" with field=f.death_year wrap="sm:col-span-3" hint="Vafot etgan bo'lsa: ish joyiga oldingi lavozimini yozing, turar joy bo'sh qoladi" %}
+    <div class="flex justify-end sm:col-span-6">
+      <button type="button" data-remove class="btn btn-text btn-error btn-sm"><span class="icon-[tabler--trash] size-4"></span>Olib tashlash</button>
     </div>
   </div>
-</div>
+</details>
