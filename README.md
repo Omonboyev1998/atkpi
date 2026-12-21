@@ -79,6 +79,15 @@ Ish yuklash formasida fayl tanlangach **Hujjatdan to'ldirish** tugmasi bo'sh may
 > AI yoqilganda hujjat nusxasi tahlil uchun Anthropic serverlariga yuboriladi. Faqat ish hujjatlari (maqola,
 > sertifikat) uchun ishlatiladi; shaxsiy hujjatlar (ID karta) hech qachon yuborilmaydi.
 
+## ORCID va Scopus
+
+* **ORCID** (kalit kerak emas): profilda ORCID ID kiritilgach, **ORCID ishlarim** sahifasida ORCID'dagi barcha
+  ishlar ko'rinadi; tizimga hali yuklanmaganlari **Ish sifatida qo'shish** tugmasi bilan formaga o'tadi
+  (nom, nashr, sana, DOI to'ldirilgan holda) — hujjatni biriktirib yuborish kifoya.
+* **Scopus** (ixtiyoriy): `SCOPUS_API_KEY` (https://dev.elsevier.com) berilsa, profildagi
+  **Scopus'dan yangilash** tugmasi h-indeks va iqtiboslar sonini Scopus Author ID bo'yicha yangilaydi.
+  Ba'zi ko'rsatkichlar Elsevier kaliti uchun institut obunasini talab qilishi mumkin.
+
 ## Dizayn (FlyonUI) ni o'zgartirish
 
 Tayyor CSS `static/css/app.css` faylida, shuning uchun loyihani ishga tushirish uchun Node.js **kerak emas**.

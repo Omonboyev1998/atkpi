@@ -27,6 +27,22 @@
   </div>
 </div>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
+<div class="card mb-6">
+  <div class="card-body flex-col gap-4 sm:flex-row sm:items-center">
+    <span class="bg-success/10 text-success flex size-12 shrink-0 items-center justify-center rounded-full"><span class="icon-[tabler--books] size-7"></span></span>
+    <div class="grow">
+      <div class="font-semibold">Ilmiy bazalar</div>
+      <p class="text-base-content/70 text-sm">ORCID'dagi ishlaringizni tizimga o'tkazing{% if scopus_enabled %}; Scopus h-indeks va iqtiboslarini avtomatik yangilang{% endif %}.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a class="btn btn-soft btn-success btn-sm" href="{% url 'orcid_works' %}"><span class="icon-[tabler--list-search] size-4"></span>ORCID ishlari</a>
+      {% if scopus_enabled %}
+      <form method="post" action="{% url 'scopus_refresh' %}">{% csrf_token %}<button class="btn btn-soft btn-warning btn-sm"{% if not request.user.scopus_id %} disabled title="Avval Scopus Author ID ni kiriting"{% endif %}><span class="icon-[tabler--refresh] size-4"></span>Scopus'dan yangilash</button></form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
 {% if form.non_field_errors %}<div class="alert alert-soft alert-error mb-5">{{ form.non_field_errors|join:" " }}</div>{% endif %}
 <div class="grid gap-6 lg:grid-cols-2">
   {% for section, names in sections %}

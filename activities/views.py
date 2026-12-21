@@ -1,6 +1,6 @@
 import mimetypes
 from pathlib import Path
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -104,6 +104,24 @@ def activity_create(request):
     initial = {"date": timezone.localdate(), "quantity": 1}
     if request.GET.get("category", "").isdigit():
         initial["category"] = int(request.GET["category"])
+    # ORCID'dan o'tkazilgan ish: maydonlarni oldindan to'ldirish
+    code = request.GET.get("category_code", "")
+    if code:
+        cat = Category.objects.filter(code=code, is_active=True).first()
+        if cat:
+            initial["category"] = cat.pk
+    for key, limit in (("title", 500), ("source", 300)):
+        if request.GET.get(key):
+            initial[key] = request.GET[key][:limit]
+    link = request.GET.get("link", "")
+    if link.startswith(("https://", "http://")):
+        initial["link"] = link[:200]
+    d = request.GET.get("date", "")
+    if d:
+        try:
+            initial["date"] = date.fromisoformat(d)
+        except ValueError:
+            pass
     form = ActivityForm(request.POST or None, request.FILES or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)

@@ -35,6 +35,7 @@ def profile_edit(request):
         "form": form, "sections": PROFILE_SECTIONS,
         "telegram_enabled": bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_BOT_USERNAME),
         "telegram_bot": settings.TELEGRAM_BOT_USERNAME,
+        "scopus_enabled": bool(settings.SCOPUS_API_KEY),
     })
 
 

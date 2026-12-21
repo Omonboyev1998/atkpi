@@ -36,6 +36,10 @@ class BootstrapMixin:
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
+# Django'ning standart foydalanuvchi maydonlari uchun o'zbekcha nomlar
+UZ_LABELS = {"last_name": "Familiya", "first_name": "Ism", "email": "E-pochta", "username": "Login",
+             "is_active": "Faol"}
+
 
 class ProfileForm(BootstrapMixin, forms.ModelForm):
     """O'qituvchi o'z profilini tahrirlaydi (rol va lavozimni faqat admin o'zgartiradi)."""
@@ -49,12 +53,25 @@ class ProfileForm(BootstrapMixin, forms.ModelForm):
             "orcid", "scopus_id", "google_scholar", "h_index", "scopus_citations", "bio",
         ]
         widgets = {"birth_date": DATE, "bio": forms.Textarea(attrs={"rows": 3})}
+        labels = UZ_LABELS
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for f in ("last_name", "first_name"):
             self.fields[f].required = True
+        self.fields["orcid"].help_text = "Masalan: 0000-0002-1825-0097 (havola ham qabul qilinadi)"
         self._apply_bootstrap()
+
+    def clean_orcid(self):
+        from .scholar import normalize_orcid
+
+        raw = (self.cleaned_data.get("orcid") or "").strip()
+        if not raw:
+            return ""
+        value = normalize_orcid(raw)
+        if not value:
+            raise forms.ValidationError("ORCID ID 0000-0000-0000-0000 ko'rinishida bo'lishi kerak.")
+        return value
 
 
 class UserAdminForm(BootstrapMixin, forms.ModelForm):
@@ -73,6 +90,7 @@ class UserAdminForm(BootstrapMixin, forms.ModelForm):
             "is_active",
         ]
         widgets = {"hire_date": DATE}
+        labels = UZ_LABELS
         help_texts = {"username": "Tizimga kirish uchun login (lotin harflari, raqamlar).",
                       "is_active": "O'chirilsa foydalanuvchi tizimga kira olmaydi."}
 

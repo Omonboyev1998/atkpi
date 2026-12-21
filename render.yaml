@@ -37,6 +37,9 @@ services:
       # Hujjatdan AI bilan ma'lumot ajratish (ixtiyoriy): console.anthropic.com API kaliti
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Scopus h-indeks/iqtiboslar (ixtiyoriy): dev.elsevier.com API kaliti
+      - key: SCOPUS_API_KEY
+        sync: false
       # Birinchi administrator (build vaqtida bir marta yaratiladi)
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false

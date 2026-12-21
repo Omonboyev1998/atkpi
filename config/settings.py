@@ -141,6 +141,9 @@ TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5").strip()
 
+# Scopus (Elsevier) API kaliti — h-indeks va iqtiboslarni yangilash uchun (ixtiyoriy)
+SCOPUS_API_KEY = os.environ.get("SCOPUS_API_KEY", "").strip()
+
 # Sayt nomlari (interfeysda ko'rinadi)
 SITE_TITLE = os.environ.get("SITE_TITLE", "Kafedra faoliyati")
 KAFEDRA_NAME = os.environ.get("KAFEDRA_NAME", "Kafedra")
