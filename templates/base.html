@@ -9,6 +9,7 @@
       try { var t = localStorage.getItem('kafedra-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
     })();
   </script>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link href="{% static 'css/app.css' %}" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
@@ -134,6 +135,7 @@
       document.documentElement.setAttribute('data-theme', next);
       try { localStorage.setItem('kafedra-theme', next); } catch (e) {}
       sync();
+      document.dispatchEvent(new CustomEvent('kafedra:theme', { detail: next }));
     });
     sync();
   })();

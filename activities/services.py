@@ -7,6 +7,7 @@ Har bir o'qituvchi va faoliyat turi uchun reja quyidagi tartibda aniqlanadi:
   3. ikkalasi ham bo'lmasa — reja yo'q.
 """
 from collections import defaultdict
+from datetime import date
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -181,3 +182,62 @@ def kafedra_progress(year, users=None):
         s["pending_total"] = sum(r.pending for r in rows)
         results.append(s)
     return cats, results
+
+
+# --------------------------------------------------------------------------- grafiklar uchun ma'lumot
+
+MONTHS_UZ = ["Yan", "Fev", "Mar", "Apr", "May", "Iyun", "Iyul", "Avg", "Sen", "Okt", "Noy", "Dek"]
+
+
+def _year_months(year):
+    months = []
+    y, m = year.start_date.year, year.start_date.month
+    while (y, m) <= (year.end_date.year, year.end_date.month):
+        months.append((y, m))
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return months
+
+
+def monthly_dynamics(year, user=None):
+    """Oylar bo'yicha tasdiqlangan ishlar soni, yo'nalishlar kesimida.
+
+    user berilsa — shu o'qituvchi (muallif yoki hammuallif), aks holda butun kafedra.
+    """
+    if not year:
+        return None
+    from django.db.models.functions import TruncMonth
+
+    months = _year_months(year)
+    qs = activities_for(user, year) if user is not None else Activity.objects.filter(year=year)
+    qs = qs.filter(status=Status.APPROVED, date__gte=year.start_date, date__lte=year.end_date)
+    counts = defaultdict(int)
+    for r in (qs.order_by().annotate(m=TruncMonth("date")).values("m", "category__group")
+              .annotate(c=Count("id", distinct=True))):
+        counts[(r["m"].year, r["m"].month, r["category__group"])] += r["c"]
+    labels = [f"{MONTHS_UZ[m - 1]} {str(y)[2:]}" for y, m in months]
+    today = date.today()
+    current = (today.year, today.month)
+    # Hali kelmagan oylar 0 emas, bo'sh (null) — "ish bajarilmagan" deb o'qilmasin.
+    series = [{"key": code, "label": label,
+               "data": [counts[(y, m, code)] if (y, m) <= current else None for y, m in months]}
+              for code, label in Group.choices]
+    return {"labels": labels, "series": series}
+
+
+def group_comparison(results, user=None):
+    """Yo'nalishlar bo'yicha kafedra o'rtacha foizi (va berilsa — o'qituvchining o'z foizi)."""
+    labels, avg, mine = [], [], []
+    own = next((r for r in results if user is not None and r["user"].pk == user.pk), None)
+    for code, label in Group.choices:
+        vals = [g.percent for r in results for g in r["groups"] if g.code == code and g.percent is not None]
+        labels.append(label)
+        avg.append(round(sum(vals) / len(vals)) if vals else None)
+        if own is not None:
+            mine.append(next((g.percent for g in own["groups"] if g.code == code), None))
+    series = []
+    if own is not None:
+        series.append({"key": "me", "label": "Men", "data": mine})
+    series.append({"key": "avg", "label": "Kafedra o'rtachasi", "data": avg})
+    return {"labels": labels, "series": series}

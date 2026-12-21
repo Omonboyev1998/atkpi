@@ -21,7 +21,7 @@ from . import exports, pdf
 from .context_processors import get_selected_year
 from .forms import ActivityForm, PlanImportForm, ReviewForm
 from .models import Activity, Category, Group, IndividualNorm, PlanNorm, Status
-from .services import activities_for, kafedra_progress, resolve_plan, teachers_queryset, user_progress
+from .services import activities_for, group_comparison, kafedra_progress, monthly_dynamics, resolve_plan, teachers_queryset, user_progress
 from .shir_import import import_shir, parse_norm
 
 INLINE_TYPES = {"pdf", "jpg", "jpeg", "png"}
@@ -36,10 +36,16 @@ def dashboard(request):
     if user.is_teacher:
         ctx["progress"] = user_progress(user, year)
         ctx["recent"] = activities_for(user).select_related("category", "year", "user")[:6]
+        if not user.can_review:
+            _, all_results = kafedra_progress(year)
+            ctx["chart_monthly"] = monthly_dynamics(year, user)
+            ctx["chart_groups"] = group_comparison(all_results, user)
         soon = timezone.localdate() + timedelta(days=LanguageCertificate.EXPIRING_DAYS)
         ctx["expiring_certs"] = list(user.language_certificates.filter(expiry_date__lte=soon))
     if user.can_review:
         _, results = kafedra_progress(year)
+        ctx["chart_monthly"] = monthly_dynamics(year)
+        ctx["chart_groups"] = group_comparison(results)
         results.sort(key=lambda r: (r["overall"] is None, -(r["overall"] or 0)))
         ctx["kafedra"] = results
         ctx["kafedra_overall"] = (
