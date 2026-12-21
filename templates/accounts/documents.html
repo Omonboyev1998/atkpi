@@ -7,7 +7,11 @@
     <h1 class="text-2xl font-semibold">{% if is_self %}Hujjatlarim{% else %}{{ doc_owner.full_name }} — hujjatlar{% endif %}</h1>
     <p class="text-base-content/60 mt-1">Diplomlar, ilmiy unvonlar, malaka oshirish va til sertifikatlari — nusxalari bilan.</p>
   </div>
+  <div class="flex flex-wrap gap-2">
+  {% if is_self %}<a class="btn btn-soft btn-primary btn-sm" href="{% url 'objektivka' %}"><span class="icon-[tabler--file-cv] size-4"></span>Ma'lumotnoma (obyektivka)</a>
+  {% elif request.user.is_admin_role %}<a class="btn btn-soft btn-primary btn-sm" href="{% url 'objektivka_of' doc_owner.pk %}"><span class="icon-[tabler--file-cv] size-4"></span>Ma'lumotnoma</a>{% endif %}
   {% if not is_self and request.user.can_review %}<a class="btn btn-soft btn-secondary btn-sm" href="{% url 'teacher_detail' doc_owner.pk %}"><span class="icon-[tabler--id-badge-2] size-4"></span>Profilga qaytish</a>{% endif %}
+  </div>
 </div>
 {% include "accounts/_documents_sections.html" %}
 {% endblock %}

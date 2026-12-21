@@ -1,11 +1,16 @@
 from django.urls import path
 
-from . import documents, scholar, telegram, views
+from . import documents, objektivka, scholar, telegram, views
 
 urlpatterns = [
     path("profil/", views.profile, name="profile"),
     path("profil/tahrirlash/", views.profile_edit, name="profile_edit"),
     path("profil/hujjatlar/", documents.documents, name="my_documents"),
+    path("profil/malumotnoma/", objektivka.objektivka_edit, name="objektivka"),
+    path("profil/malumotnoma/yuklab-olish/", objektivka.objektivka_download, name="objektivka_download"),
+    path("foydalanuvchilar/<int:uid>/malumotnoma/", objektivka.objektivka_edit, name="objektivka_of"),
+    path("foydalanuvchilar/<int:uid>/malumotnoma/yuklab-olish/", objektivka.objektivka_download,
+         name="objektivka_download_of"),
     path("profil/orcid/", scholar.orcid_view, name="orcid_works"),
     path("profil/scopus/yangilash/", scholar.scopus_refresh, name="scopus_refresh"),
     path("profil/telegram/ulash/", telegram.connect, name="telegram_connect"),

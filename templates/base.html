@@ -43,6 +43,7 @@
         <li><a href="{% url 'activity_list' %}" class="{% if url == 'activity_list' or url == 'activity_edit' %}menu-active{% endif %}"><span class="icon-[tabler--folder-open] size-5"></span>Mening ishlarim</a></li>
         <li><a href="{% url 'teacher_detail' u.pk %}" class="{% if url == 'teacher_detail' and request.resolver_match.kwargs.pk == u.pk %}menu-active{% endif %}"><span class="icon-[tabler--id-badge-2] size-5"></span>Profilim va rejam</a></li>
         <li><a href="{% url 'my_documents' %}" class="{% if url == 'my_documents' or url == 'doc_create' or url == 'doc_edit' or url == 'identity_edit' %}menu-active{% endif %}"><span class="icon-[tabler--files] size-5"></span>Hujjatlarim</a></li>
+        <li><a href="{% url 'objektivka' %}" class="{% if url == 'objektivka' %}menu-active{% endif %}"><span class="icon-[tabler--file-cv] size-5"></span>Ma'lumotnoma</a></li>
         <li><a href="{% url 'my_tasks' %}" class="{% if url == 'my_tasks' %}menu-active{% endif %}"><span class="icon-[tabler--subtask] size-5"></span>Topshiriqlarim
           {% if active_task_count %}<span class="badge badge-primary badge-sm ms-auto">{{ active_task_count }}</span>{% endif %}</a></li>
         <li><a href="{% url 'orcid_works' %}" class="{% if url == 'orcid_works' %}menu-active{% endif %}"><span class="icon-[tabler--books] size-5"></span>ORCID ishlarim</a></li>

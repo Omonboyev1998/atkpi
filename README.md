@@ -153,3 +153,7 @@ data/              SHIR reja 2026-2027 (Excel)
 - **Davriy hisobot** — tanlangan davr (oy, semestr, yil) uchun dekanatga PDF: umumiy ko'rsatkichlar, o'qituvchilar kesimi, ishlar ro'yxati, mudir xulosasi, imzo.
 - **Mudir izohlari** — o'qituvchi profilida tavsiya, ogohlantirish yoki minnatdorchilik. O'qituvchiga ko'rinadigan izoh bildirishnoma bilan yuboriladi; yashirin izoh ichki qayd bo'lib qoladi.
 - **Vakolatlar** — yo'nalish mas'uli faqat o'z yo'nalishidagi ishlarni ko'rib chiqadi. O'rinbosar belgilangan davrda mudir huquqlari bilan ishlaydi, lekin vakolat bera olmaydi. Hech kim o'z ishini tasdiqlay olmaydi.
+
+## Ma'lumotnoma (obyektivka)
+
+"Ma'lumotnoma" sahifasida (Hujjatlarim yonida) 3.5-shakl uchun ma'lumotlar kiritiladi: tug'ilgan joyi, millati, partiyaviyligi, mukofotlar, deputatlik, mehnat faoliyati va yaqin qarindoshlar. Ism, sana, rasm, diplom, ilmiy daraja/unvon va tillar profil va hujjatlardan olinadi. Word fayli (A5, Times New Roman) kirill yoki lotin alifbosida yuklab olinadi; kirill matni avtomatik o'giriladi, topshirishdan oldin tekshiring. Qarindoshlar ma'lumotini faqat egasi va administrator ko'radi.

@@ -1,0 +1,9 @@
+<div data-row class="border-base-content/10 grid items-start gap-3 rounded-box border p-3 sm:grid-cols-[6.5rem_6.5rem_1fr_auto]">
+  {% for h in f.hidden_fields %}{{ h }}{% endfor %}
+  <div class="hidden">{{ f.DELETE }}</div>
+  {% if f.non_field_errors %}<div class="text-error text-sm sm:col-span-4">{{ f.non_field_errors|join:" " }}</div>{% endif %}
+  <div><label class="label-text" for="{{ f.start_year.id_for_label }}">Boshlangan</label>{{ f.start_year }}{% for e in f.start_year.errors %}<span class="helper-text text-error">{{ e }}</span>{% endfor %}</div>
+  <div><label class="label-text" for="{{ f.end_year.id_for_label }}">Tugagan</label>{{ f.end_year }}{% for e in f.end_year.errors %}<span class="helper-text text-error">{{ e }}</span>{% endfor %}</div>
+  <div><label class="label-text" for="{{ f.text.id_for_label }}">Ish (o'qish) joyi va lavozimi</label>{{ f.text }}{% for e in f.text.errors %}<span class="helper-text text-error">{{ e }}</span>{% endfor %}</div>
+  <button type="button" data-remove class="btn btn-text btn-circle btn-sm sm:mt-6" aria-label="Qatorni o'chirish"><span class="icon-[tabler--trash] size-4"></span></button>
+</div>

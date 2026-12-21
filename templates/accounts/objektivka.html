@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Ma'lumotnoma{% endblock %}
+{% block crumbs %}{% if is_self %}Mening faoliyatim / Ma'lumotnoma{% else %}{{ owner.short_name }} / Ma'lumotnoma{% endif %}{% endblock %}
+{% block content %}
+{% url 'objektivka_download' as dl_self %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">Ma'lumotnoma (obyektivka){% if not is_self %} — {{ owner.full_name }}{% endif %}</h1>
+    <p class="text-base-content/60 mt-1">3.5-shakl namunasi asosida Word fayli. Ism, tug'ilgan sana, rasm va lavozim <a class="link" href="{% url 'profile_edit' %}">profilingizdan</a>, diplomlar va ilmiy unvonlar <a class="link" href="{% url 'my_documents' %}">hujjatlaringizdan</a> olinadi.</p>
+  </div>
+  <div class="dropdown relative inline-flex [--placement:bottom-end]">
+    <button id="dl" type="button" class="dropdown-toggle btn btn-primary" aria-haspopup="menu" aria-expanded="false" aria-label="Yuklab olish">
+      <span class="icon-[tabler--file-type-docx] size-5"></span>Word faylini yuklab olish<span class="icon-[tabler--chevron-down] dropdown-open:rotate-180 size-4"></span></button>
+    <ul class="dropdown-menu dropdown-open:opacity-100 hidden min-w-60" role="menu" aria-labelledby="dl">
+      <li><button class="dropdown-item" form="obj-form" name="after" value="kirill"><span class="icon-[tabler--language] size-4"></span>Kirill alifbosida (namunadagidek)</button></li>
+      <li><button class="dropdown-item" form="obj-form" name="after" value="lotin"><span class="icon-[tabler--abc] size-4"></span>Lotin alifbosida</button></li>
+    </ul>
+  </div>
+</div>
+
+{% if missing %}
+<div class="alert alert-soft alert-warning mb-5 items-start">
+  <span class="icon-[tabler--alert-triangle] size-6 shrink-0"></span>
+  <div><div class="font-medium">To'ldirilmagan: {{ missing|length }} ta</div>
+    <div class="text-sm">{{ missing|join:" · " }}. Faylni baribir yuklab olish mumkin — bo'sh joylar bo'sh chiqadi.</div></div>
+</div>
+{% endif %}
+
+<form method="post" id="obj-form" novalidate>{% csrf_token %}
+<div class="grid gap-6 xl:grid-cols-12">
+  <div class="card h-fit xl:col-span-5">
+    <div class="card-header"><h2 class="card-title">Asosiy ma'lumotlar</h2></div>
+    <div class="card-body space-y-4 pt-0">
+      {% include "includes/field.html" with field=form.current_post %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "includes/field.html" with field=form.post_since %}
+        {% include "includes/field.html" with field=form.nationality %}
+      </div>
+      {% include "includes/field.html" with field=form.birth_place %}
+      {% include "includes/field.html" with field=form.party %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "includes/field.html" with field=form.education_level %}
+        {% include "includes/field.html" with field=form.science_branch %}
+      </div>
+      {% include "includes/field.html" with field=form.languages %}
+      {% include "includes/field.html" with field=form.state_awards %}
+      {% include "includes/field.html" with field=form.deputy %}
+    </div>
+  </div>
+
+  <div class="card h-fit xl:col-span-7">
+    <div class="card-header flex items-center justify-between gap-2">
+      <div><h2 class="card-title">Mehnat faoliyati</h2><p class="text-base-content/60 text-sm">O'qish yillaridan boshlab, qisqartirishsiz. Hozirgi ish joyida «Tugagan yil» bo'sh qoladi.</p></div>
+      <button type="button" class="btn btn-soft btn-primary btn-sm shrink-0" data-add="w"><span class="icon-[tabler--plus] size-4"></span>Qator</button>
+    </div>
+    <div class="card-body pt-0">
+      {{ work.management_form }}
+      {% if work.non_form_errors %}<div class="alert alert-soft alert-error mb-3">{{ work.non_form_errors|join:" " }}</div>{% endif %}
+      <div id="w-list" class="space-y-3">
+        {% for f in work %}{% include "accounts/_work_row.html" %}{% endfor %}
+      </div>
+      <p id="w-empty" class="text-base-content/60 text-sm {% if work.forms %}hidden{% endif %}">Hali qator yo'q — «Qator» tugmasini bosing.</p>
+      <template id="w-tpl">{% with f=work.empty_form %}{% include "accounts/_work_row.html" %}{% endwith %}</template>
+    </div>
+  </div>
+
+  <div class="card xl:col-span-12">
+    <div class="card-header flex items-center justify-between gap-2">
+      <div><h2 class="card-title">Yaqin qarindoshlar <span class="text-base-content/50 text-sm font-normal">(ma'lumotnomaning orqa tomoni)</span></h2>
+        <p class="text-base-content/60 text-sm">Ota-ona, aka-uka, opa-singil, turmush o'rtog'i, farzandlar, qaynota-qaynona. Familiya, ism va otasining ismi to'liq; ayollar uchun turmushga chiqishdan oldingi familiyasi ham.
+          <span class="icon-[tabler--lock] size-3.5 align-[-2px]"></span> Bu ma'lumotlarni faqat siz va administrator ko'radi.</p></div>
+      <button type="button" class="btn btn-soft btn-primary btn-sm shrink-0" data-add="r"><span class="icon-[tabler--user-plus] size-4"></span>Qarindosh</button>
+    </div>
+    <div class="card-body pt-0">
+      {{ relatives.management_form }}
+      <div id="r-list" class="grid gap-4 lg:grid-cols-2">
+        {% for f in relatives %}{% include "accounts/_relative_row.html" %}{% endfor %}
+      </div>
+      <p id="r-empty" class="text-base-content/60 text-sm {% if relatives.forms %}hidden{% endif %}">Hali qarindosh qo'shilmagan.</p>
+      <template id="r-tpl">{% with f=relatives.empty_form %}{% include "accounts/_relative_row.html" %}{% endwith %}</template>
+    </div>
+  </div>
+</div>
+<div class="bg-base-100/90 border-base-content/10 sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+  <button class="btn btn-primary"><span class="icon-[tabler--device-floppy] size-5"></span>Saqlash</button>
+  <button class="btn btn-soft btn-primary" name="after" value="kirill"><span class="icon-[tabler--file-type-docx] size-5"></span>Saqlash va yuklab olish</button>
+</div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-add]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var p = btn.dataset.add, total = document.getElementById('id_' + p + '-TOTAL_FORMS');
+    var html = document.getElementById(p + '-tpl').innerHTML.replace(/__prefix__/g, total.value);
+    var list = document.getElementById(p + '-list');
+    list.insertAdjacentHTML('beforeend', html);
+    total.value = parseInt(total.value, 10) + 1;
+    document.getElementById(p + '-empty').classList.add('hidden');
+    var first = list.lastElementChild.querySelector('input:not([type=hidden]), select');
+    if (first) first.focus();
+  });
+});
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-remove]');
+  if (!b) return;
+  var row = b.closest('[data-row]'), del = row.querySelector('input[name$="-DELETE"]');
+  if (row.querySelector('input[name$="-id"]') && row.querySelector('input[name$="-id"]').value) {
+    del.checked = true; row.classList.add('hidden');
+  } else { row.remove(); }
+});
+{% if download %}window.location.href = '{% if is_self %}{% url "objektivka_download" %}{% else %}{% url "objektivka_download_of" owner.pk %}{% endif %}?alifbo={{ download|escapejs }}';{% endif %}
+</script>
+{% endblock %}

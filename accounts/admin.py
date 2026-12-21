@@ -50,3 +50,12 @@ class KafedraUserAdmin(UserAdmin):
     add_fieldsets = UserAdmin.add_fieldsets + (
         ("Kafedra", {"fields": ("role", "last_name", "first_name", "middle_name", "position")}),
     )
+
+
+from .models import Objektivka  # noqa: E402
+
+
+@admin.register(Objektivka)
+class ObjektivkaAdmin(admin.ModelAdmin):
+    list_display = ("user", "nationality", "birth_place", "updated_at")
+    search_fields = ("user__last_name", "user__first_name")

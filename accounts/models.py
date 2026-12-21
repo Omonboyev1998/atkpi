@@ -346,3 +346,120 @@ def sync_degree_and_title(user):
     if changed:
         user.save(update_fields=changed)
     return changed
+
+
+# --------------------------------------------------------------------------- Ma'lumotnoma (obyektivka)
+
+class Objektivka(models.Model):
+    """Ma'lumotnoma (3.5-shakl) uchun profilda yo'q qo'shimcha ma'lumotlar."""
+
+    class EducationLevel(models.TextChoices):
+        HIGHER = "oliy", "oliy"
+        INCOMPLETE = "oliy_t", "oliy (tugallanmagan)"
+        SPECIAL = "orta_maxsus", "o'rta maxsus"
+        SECONDARY = "orta", "o'rta"
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="objektivka")
+    current_post = models.CharField(
+        "Hozirgi ish joyi va lavozimi (to'liq)", max_length=400, blank=True,
+        help_text="Qisqartirishsiz, masalan: «Andijon davlat texnika instituti Axborot texnologiyalari kafedrasi "
+                  "dotsenti». Bo'sh qolsa, tashkilot, kafedra va lavozimingizdan tuziladi.")
+    post_since = models.DateField("Shu lavozimda qachondan", null=True, blank=True,
+                                  help_text="Bo'sh qolsa, kafedraga ishga kirgan sana olinadi")
+    birth_place = models.CharField("Tug'ilgan joyi", max_length=300, blank=True,
+                                   help_text="To'liq: «Andijon viloyati, Asaka tumani»")
+    nationality = models.CharField("Millati", max_length=60, blank=True)
+    party = models.CharField("Partiyaviyligi", max_length=200, blank=True, default="yo'q",
+                             help_text="Partiya a'zosi bo'lsangiz — nomini to'liq yozing, aks holda «yo'q»")
+    education_level = models.CharField("Ma'lumoti", max_length=12, choices=EducationLevel.choices,
+                                       default=EducationLevel.HIGHER)
+    science_branch = models.CharField(
+        "Ilmiy daraja fan sohasi", max_length=120, blank=True,
+        help_text="Masalan: «texnika fanlari» → «texnika fanlari bo'yicha falsafa doktori (PhD) (2021)»")
+    languages = models.CharField("Qaysi chet tillarini biladi", max_length=200, blank=True,
+                                 help_text="Faqat mukammal biladiganlaringiz, masalan: «rus, ingliz». "
+                                           "Bo'sh qolsa, til sertifikatlaridan olinadi.")
+    state_awards = models.CharField("Davlat mukofotlari", max_length=400, blank=True, default="yo'q")
+    deputy = models.CharField("Deputatlik yoki saylanadigan organlar a'zoligi", max_length=400, blank=True,
+                              default="yo'q")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Ma'lumotnoma"
+        verbose_name_plural = "Ma'lumotnomalar"
+
+    def __str__(self):
+        return f"Ma'lumotnoma: {self.user}"
+
+
+class WorkHistory(models.Model):
+    """Mehnat faoliyati qatori: «2001-2003 yy. - ... o'qituvchisi»."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="work_history")
+    start_year = models.PositiveSmallIntegerField("Boshlangan yil")
+    end_year = models.PositiveSmallIntegerField("Tugagan yil", null=True, blank=True,
+                                                help_text="Hozir ham shu yerda bo'lsangiz — bo'sh qoldiring")
+    text = models.CharField("Ish (o'qish) joyi va lavozimi", max_length=400,
+                            help_text="To'liq, qisqartirishsiz: «… universiteti … kafedrasi o'qituvchisi»")
+
+    class Meta:
+        ordering = ["start_year", "end_year", "pk"]
+        verbose_name = "Mehnat faoliyati"
+        verbose_name_plural = "Mehnat faoliyati"
+
+    def __str__(self):
+        return f"{self.period} - {self.text}"
+
+    @property
+    def period(self):
+        if self.end_year is None:
+            return f"{self.start_year} y. - h.v."
+        if self.end_year == self.start_year:
+            return f"{self.start_year} y."
+        return f"{self.start_year}-{self.end_year} yy."
+
+
+class Relative(models.Model):
+    """Yaqin qarindosh (ma'lumotnomaning orqa tomoni)."""
+
+    class Kinship(models.TextChoices):
+        FATHER = "otasi", "Otasi"
+        MOTHER = "onasi", "Onasi"
+        BROTHER_OLD = "akasi", "Akasi"
+        SISTER_OLD = "opasi", "Opasi"
+        BROTHER_YOUNG = "ukasi", "Ukasi"
+        SISTER_YOUNG = "singlisi", "Singlisi"
+        SPOUSE = "turmush", "Turmush o'rtog'i"
+        SON = "ogli", "O'g'li"
+        DAUGHTER = "qizi", "Qizi"
+        FATHER_IN_LAW = "qaynota", "Qaynotasi"
+        MOTHER_IN_LAW = "qaynona", "Qaynonasi"
+
+    ORDER = {"otasi": 0, "onasi": 1, "akasi": 2, "opasi": 2, "ukasi": 2, "singlisi": 2, "turmush": 3,
+             "ogli": 4, "qizi": 4, "qaynota": 5, "qaynona": 6}
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="relatives")
+    kinship = models.CharField("Qarindoshligi", max_length=10, choices=Kinship.choices)
+    full_name = models.CharField("Familiyasi, ismi va otasining ismi", max_length=200)
+    maiden_name = models.CharField("Turmushga chiqishdan oldingi familiyasi", max_length=100, blank=True)
+    birth_year = models.PositiveSmallIntegerField("Tug'ilgan yili")
+    birth_place = models.CharField("Tug'ilgan joyi", max_length=300,
+                                   help_text="To'liq: «Farg'ona viloyati, Qo'qon shahri»")
+    workplace = models.CharField(
+        "Ish joyi va lavozimi", max_length=400,
+        help_text="To'liq. Pensiyada bo'lsa: «Pensiyada (50-maktab o'qituvchisi)». Vafot etgan bo'lsa — "
+                  "oldingi lavozimi, yil quyida.")
+    residence = models.CharField("Turar joyi", max_length=400, blank=True,
+                                 help_text="To'liq: viloyat, tuman (shahar), mahalla/ko'cha, uy, xonadon")
+    death_year = models.PositiveSmallIntegerField("Vafot etgan yili", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Yaqin qarindosh"
+        verbose_name_plural = "Yaqin qarindoshlar"
+
+    def __str__(self):
+        return f"{self.get_kinship_display()}: {self.full_name}"
+
+    @property
+    def sort_key(self):
+        return (self.ORDER.get(self.kinship, 9), self.birth_year or 0, self.pk or 0)
