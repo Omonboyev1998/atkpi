@@ -1,13 +1,22 @@
 from django.urls import path
 
-from . import views
+from . import documents, views
 
 urlpatterns = [
     path("profil/", views.profile, name="profile"),
     path("profil/tahrirlash/", views.profile_edit, name="profile_edit"),
+    path("profil/hujjatlar/", documents.documents, name="my_documents"),
     path("foydalanuvchilar/<int:pk>/rasm/", views.user_photo, name="user_photo"),
     path("foydalanuvchilar/", views.user_list, name="user_list"),
     path("foydalanuvchilar/yangi/", views.user_create, name="user_create"),
     path("foydalanuvchilar/<int:pk>/", views.user_edit, name="user_edit"),
     path("foydalanuvchilar/<int:pk>/parol/", views.user_set_password, name="user_set_password"),
+    # Shaxsiy hujjatlar
+    path("foydalanuvchilar/<int:uid>/hujjatlar/", documents.documents, name="documents_of"),
+    path("foydalanuvchilar/<int:uid>/hujjatlar/shaxs/", documents.identity_edit, name="identity_edit"),
+    path("foydalanuvchilar/<int:uid>/hujjatlar/shaxs/ochirish/", documents.identity_delete, name="identity_delete"),
+    path("foydalanuvchilar/<int:uid>/hujjatlar/<slug:kind>/yangi/", documents.doc_edit, name="doc_create"),
+    path("foydalanuvchilar/<int:uid>/hujjatlar/<slug:kind>/<int:pk>/", documents.doc_edit, name="doc_edit"),
+    path("foydalanuvchilar/<int:uid>/hujjatlar/<slug:kind>/<int:pk>/ochirish/", documents.doc_delete, name="doc_delete"),
+    path("hujjat/<slug:kind>/<int:pk>/fayl/", documents.doc_file, name="doc_file"),
 ]

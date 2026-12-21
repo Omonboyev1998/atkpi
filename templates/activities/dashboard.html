@@ -17,6 +17,13 @@
     {% if request.user.is_admin_role %}Serverda <code class="kbd kbd-sm">python manage.py seed_shir</code> buyrug'ini bajaring yoki <a class="link" href="{% url 'admin:activities_academicyear_add' %}">o'quv yilini yarating</a>, so'ng <a class="link" href="{% url 'plan_import' %}">rejani Excel'dan import qiling</a>.{% else %}Administratorga murojaat qiling.{% endif %}</div></div>
 {% endif %}
 
+{% if expiring_certs %}
+  <div class="alert alert-soft alert-warning mb-6 flex items-start gap-3"><span class="icon-[tabler--language] size-5 shrink-0"></span>
+    <div><span class="font-semibold">Til sertifikati muddati:</span>
+      {% for c in expiring_certs %}{{ c.get_language_display }} ({{ c.certificate }} {{ c.level }}) — {% if c.validity == 'tugagan' %}muddati tugagan{% else %}{{ c.expiry_date|date:"d.m.Y" }} gacha{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.
+      <a class="link" href="{% url 'my_documents' %}">Hujjatlarim</a></div></div>
+{% endif %}
+
 {% if stats %}
 <div class="stats stats-border bg-base-100 max-lg:stats-vertical mb-6 w-full">
   <div class="stat"><div class="stat-figure text-primary"><span class="icon-[tabler--users] size-8"></span></div><div class="stat-title">Faol foydalanuvchi</div><div class="stat-value">{{ stats.users }}</div><div class="stat-desc">{{ stats.teachers }} ta professor-o'qituvchi</div></div>

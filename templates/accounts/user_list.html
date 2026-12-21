@@ -28,6 +28,7 @@
       <td class="text-end whitespace-nowrap">
         <a class="btn btn-text btn-circle btn-sm" href="{% url 'user_edit' u.pk %}" title="Tahrirlash" aria-label="Tahrirlash"><span class="icon-[tabler--pencil] size-4"></span></a>
         <a class="btn btn-text btn-circle btn-sm" href="{% url 'user_set_password' u.pk %}" title="Parol o'rnatish" aria-label="Parol o'rnatish"><span class="icon-[tabler--key] size-4"></span></a>
+        <a class="btn btn-text btn-circle btn-sm" href="{% url 'documents_of' u.pk %}" title="Hujjatlar" aria-label="Hujjatlar"><span class="icon-[tabler--files] size-4"></span></a>
         {% if u.is_teacher %}<a class="btn btn-text btn-circle btn-sm" href="{% url 'teacher_detail' u.pk %}" title="Profil" aria-label="Profil"><span class="icon-[tabler--id-badge-2] size-4"></span></a>{% endif %}
       </td>
     </tr>

@@ -1,0 +1,74 @@
+{% comment %}Kontekst: doc_owner, doc_sections, show_identity, identity, can_manage_docs (accounts.documents.document_sections){% endcomment %}
+<div class="space-y-6">
+  {% if show_identity %}
+  <div class="card">
+    <div class="card-header flex items-center gap-2">
+      <span class="icon-[tabler--id] text-primary size-5"></span>
+      <h2 class="card-title">Shaxsni tasdiqlovchi hujjat</h2>
+      <span class="badge badge-soft badge-neutral badge-sm" title="Faqat egasi va administrator ko'radi"><span class="icon-[tabler--lock] size-3"></span>maxfiy</span>
+      {% if can_manage_docs %}<a class="btn btn-soft btn-primary btn-sm ms-auto" href="{% url 'identity_edit' doc_owner.pk %}"><span class="{% if identity %}icon-[tabler--pencil]{% else %}icon-[tabler--plus]{% endif %} size-4"></span>{% if identity %}O'zgartirish{% else %}Yuklash{% endif %}</a>{% endif %}
+    </div>
+    <div class="card-body pt-0">
+      {% if identity %}
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <span><span class="text-base-content/60">Turi:</span> {{ identity.get_doc_type_display }}</span>
+          <span><span class="text-base-content/60">Berilgan:</span> {{ identity.issue_date|date:"d.m.Y"|default:"—" }}</span>
+          <span><span class="text-base-content/60">Amal qiladi:</span> {{ identity.expiry_date|date:"d.m.Y"|default:"—" }}</span>
+          {% if identity.file %}<a class="link link-primary inline-flex items-center gap-1" href="{% url 'doc_file' 'shaxs' identity.pk %}" target="_blank"><span class="icon-[tabler--paperclip] size-4"></span>Nusxani ko'rish</a>{% endif %}
+          {% if can_manage_docs %}
+          <form method="post" action="{% url 'identity_delete' doc_owner.pk %}" class="ms-auto" onsubmit="return confirm('Hujjat nusxasi o\'chirilsinmi?')">{% csrf_token %}
+            <button class="btn btn-text btn-error btn-sm btn-square" aria-label="O'chirish" title="O'chirish"><span class="icon-[tabler--trash] size-4"></span></button>
+          </form>
+          {% endif %}
+        </div>
+      {% else %}
+        <p class="text-base-content/60 text-sm">Hali yuklanmagan.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% for s in doc_sections %}
+  <div class="card">
+    <div class="card-header flex items-center gap-2">
+      <span class="{{ s.meta.icon }} text-primary size-5"></span>
+      <h2 class="card-title">{{ s.meta.title }}</h2>
+      <span class="badge badge-soft badge-sm">{{ s.rows|length }}</span>
+      {% if can_manage_docs %}<a class="btn btn-soft btn-primary btn-sm ms-auto" href="{% url 'doc_create' doc_owner.pk s.kind %}"><span class="icon-[tabler--plus] size-4"></span>{{ s.meta.add }}</a>{% endif %}
+    </div>
+    <div class="card-body px-0 pt-0">
+      {% if s.rows %}
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <thead><tr>{% for h in s.headers %}<th>{{ h }}</th>{% endfor %}<th class="w-px">Hujjat</th>{% if can_manage_docs %}<th class="w-px"></th>{% endif %}</tr></thead>
+          <tbody>
+          {% for r in s.rows %}
+            <tr class="row-hover">
+              {% for c in r.cells %}<td class="{% if forloop.first %}font-medium{% endif %}">{{ c }}</td>{% endfor %}
+              <td>{% if r.obj.file %}<a class="btn btn-text btn-circle btn-sm" href="{% url 'doc_file' s.kind r.obj.pk %}" target="_blank" title="Hujjatni ko'rish" aria-label="Hujjatni ko'rish"><span class="icon-[tabler--paperclip] size-4"></span></a>{% else %}<span class="text-warning text-xs whitespace-nowrap" title="Hujjat nusxasi yuklanmagan">yo'q</span>{% endif %}</td>
+              {% if can_manage_docs %}
+              <td class="whitespace-nowrap">
+                <a class="btn btn-text btn-circle btn-sm" href="{% url 'doc_edit' doc_owner.pk s.kind r.obj.pk %}" title="Tahrirlash" aria-label="Tahrirlash"><span class="icon-[tabler--pencil] size-4"></span></a>
+                <form method="post" action="{% url 'doc_delete' doc_owner.pk s.kind r.obj.pk %}" class="inline" onsubmit="return confirm('Yozuv va uning hujjati o\'chirilsinmi?')">{% csrf_token %}
+                  <button class="btn btn-text btn-error btn-circle btn-sm" title="O'chirish" aria-label="O'chirish"><span class="icon-[tabler--trash] size-4"></span></button>
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% if s.kind == 'til' and r.obj.validity == 'tugagan' or s.kind == 'til' and r.obj.validity == 'tugayapti' %}
+            <tr><td colspan="{{ s.headers|length|add:2 }}" class="pt-0">
+              <span class="badge badge-soft badge-sm {% if r.obj.validity == 'tugagan' %}badge-error{% else %}badge-warning{% endif %}">
+                {% if r.obj.validity == 'tugagan' %}Muddati tugagan{% else %}Muddati tugayapti ({{ r.obj.expiry_date|timeuntil }} qoldi){% endif %}</span>
+            </td></tr>
+            {% endif %}
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-base-content/60 px-6 text-sm">Hali yozuv yo'q.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>

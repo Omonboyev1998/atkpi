@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }}{% endblock %}
+{% block crumbs %}Hujjatlar / {{ meta.title }}{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="flex items-center gap-2 text-2xl font-semibold"><span class="{{ meta.icon }} text-primary size-7"></span>{{ meta.title }}</h1>
+  <p class="text-base-content/60 mt-1">{{ owner.full_name }}</p>
+</div>
+<form method="post" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-12">{% csrf_token %}
+  <div class="card lg:col-span-8"><div class="card-body">
+    {% if form.non_field_errors %}<div class="alert alert-soft alert-error mb-4">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <div class="grid gap-4 md:grid-cols-2">
+      {% for field in form %}{% if field.name != 'file' %}
+        {% if field.name == 'institution' or field.name == 'specialty' or field.name == 'name' or field.name == 'organization' or field.name == 'issued_by' %}
+          {% include "includes/field.html" with field=field wrap="md:col-span-2" %}
+        {% else %}
+          {% include "includes/field.html" with field=field %}
+        {% endif %}
+      {% endif %}{% endfor %}
+    </div>
+    {% if kind == 'til' %}
+    <datalist id="cert-types"><option value="IELTS"><option value="CEFR"><option value="TOEFL iBT"><option value="Milliy sertifikat"><option value="TestDaF"><option value="Goethe-Zertifikat"><option value="TOPIK"><option value="JLPT"><option value="HSK"><option value="DELF/DALF"><option value="TÖMER"></datalist>
+    {% endif %}
+  </div></div>
+  <div class="space-y-4 lg:col-span-4">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Hujjat nusxasi</h2></div>
+      <div class="card-body pt-0">
+        {% with f=form.file %}
+          {% if obj and obj.file %}<div class="bg-base-200 rounded-box mb-3 flex items-center gap-2 p-3 text-sm"><span class="icon-[tabler--paperclip] size-4 shrink-0"></span><a class="link link-primary truncate" href="{% url 'doc_file' kind obj.pk %}" target="_blank">{{ obj.original_filename|default:"hujjat" }}</a></div>{% endif %}
+          <label class="label-text" for="id_file">Fayl tanlang</label>
+          <input type="file" name="file" id="id_file" class="input{% if f.errors %} is-invalid{% endif %}" accept="{{ f.field.widget.attrs.accept }}">
+          <p class="helper-text mt-1 text-sm">{{ f.help_text }}{% if obj and obj.file %} Yangi fayl tanlasangiz eskisi almashtiriladi.{% endif %}</p>
+          {% for e in f.errors %}<p class="text-error mt-1 text-sm">{{ e }}</p>{% endfor %}
+        {% endwith %}
+      </div>
+    </div>
+    {% if identity_note %}
+    <div class="alert alert-soft alert-info flex items-start gap-3 text-sm"><span class="icon-[tabler--lock] size-5 shrink-0"></span><span>Bu hujjatni faqat siz va administrator ko'radi. Kafedra mudiri va boshqa o'qituvchilarga ko'rinmaydi.</span></div>
+    {% endif %}
+    <button class="btn btn-primary btn-block">Saqlash</button>
+    <a class="btn btn-soft btn-secondary btn-block" href="{{ back }}">Bekor qilish</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,4 +1,5 @@
 import mimetypes
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -10,7 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.decorators import role_required, teacher_required
-from accounts.models import Position, Role, User
+from accounts.documents import document_sections
+from accounts.models import LanguageCertificate, Position, Role, User
 
 from . import exports
 from .context_processors import get_selected_year
@@ -31,6 +33,8 @@ def dashboard(request):
     if user.is_teacher:
         ctx["progress"] = user_progress(user, year)
         ctx["recent"] = Activity.objects.filter(user=user).select_related("category", "year")[:6]
+        soon = timezone.localdate() + timedelta(days=LanguageCertificate.EXPIRING_DAYS)
+        ctx["expiring_certs"] = list(user.language_certificates.filter(expiry_date__lte=soon))
     if user.can_review:
         _, results = kafedra_progress(year)
         results.sort(key=lambda r: (r["overall"] is None, -(r["overall"] or 0)))
@@ -246,10 +250,12 @@ def teacher_detail(request, pk):
         pending=Count("id", filter=Q(status=Status.PENDING)),
         rejected=Count("id", filter=Q(status=Status.REJECTED)),
     )
-    return render(request, "activities/teacher_detail.html", {
+    ctx = {
         "teacher": teacher, "year": year, "progress": user_progress(teacher, year),
         "activities": acts[:50], "counts": counts, "is_self": request.user.pk == teacher.pk,
-    })
+    }
+    ctx.update(document_sections(request.user, teacher))
+    return render(request, "activities/teacher_detail.html", ctx)
 
 
 @role_required(Role.MUDIR)

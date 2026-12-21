@@ -30,6 +30,7 @@
   <button type="button" class="tab active-tab:tab-active active whitespace-nowrap" id="tab-plan" data-tab="#t-plan" aria-controls="t-plan" role="tab" aria-selected="true">Reja bajarilishi</button>
   <button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-acts" data-tab="#t-acts" aria-controls="t-acts" role="tab" aria-selected="false">Ishlar <span class="badge badge-sm ms-1">{{ counts.total }}</span></button>
   <button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-info" data-tab="#t-info" aria-controls="t-info" role="tab" aria-selected="false">Shaxsiy ma'lumotlar</button>
+  <button type="button" class="tab active-tab:tab-active whitespace-nowrap" id="tab-docs" data-tab="#t-docs" aria-controls="t-docs" role="tab" aria-selected="false">Hujjatlar</button>
 </nav>
 
 <div id="t-plan" role="tabpanel" aria-labelledby="tab-plan">
@@ -83,5 +84,9 @@
       </dl>
     </div></div>
   </div>
+</div>
+
+<div id="t-docs" class="hidden" role="tabpanel" aria-labelledby="tab-docs">
+  {% include "accounts/_documents_sections.html" %}
 </div>
 {% endblock %}

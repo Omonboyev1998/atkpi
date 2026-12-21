@@ -1,7 +1,38 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User
+from .models import (
+    AcademicTitleRecord, EducationRecord, IdentityDocument, LanguageCertificate, QualificationCourse, User,
+)
+
+
+@admin.register(EducationRecord)
+class EducationRecordAdmin(admin.ModelAdmin):
+    list_display = ("user", "level", "institution", "date")
+    list_filter = ("level",)
+    search_fields = ("user__last_name", "institution")
+
+
+@admin.register(AcademicTitleRecord)
+class AcademicTitleRecordAdmin(admin.ModelAdmin):
+    list_display = ("user", "title", "issued_by", "date")
+
+
+@admin.register(QualificationCourse)
+class QualificationCourseAdmin(admin.ModelAdmin):
+    list_display = ("user", "name", "organization", "start_date", "end_date", "hours")
+    search_fields = ("user__last_name", "name")
+
+
+@admin.register(LanguageCertificate)
+class LanguageCertificateAdmin(admin.ModelAdmin):
+    list_display = ("user", "language", "certificate", "level", "issue_date", "expiry_date")
+    list_filter = ("language",)
+
+
+@admin.register(IdentityDocument)
+class IdentityDocumentAdmin(admin.ModelAdmin):
+    list_display = ("user", "doc_type", "issue_date", "expiry_date")
 
 
 @admin.register(User)
