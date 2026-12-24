@@ -70,7 +70,7 @@
       <li class="{% if not u.can_review %}pt-1{% endif %}"><a href="{% url 'plan' %}" class="{% if url == 'plan' or url == 'plan_edit' or url == 'plan_import' %}menu-active{% endif %}"><span class="icon-[tabler--clipboard-data] size-5"></span>SHIR reja normalari</a></li>
       {% if u.is_admin_role %}
         <li class="menu-title pt-4">Administrator</li>
-        <li><a href="{% url 'user_list' %}" class="{% if url == 'user_list' or url == 'user_create' or url == 'user_edit' or url == 'user_set_password' %}menu-active{% endif %}"><span class="icon-[tabler--user-cog] size-5"></span>Foydalanuvchilar</a></li>
+        <li><a href="{% url 'user_list' %}" class="{% if url == 'user_list' or url == 'user_create' or url == 'user_edit' or url == 'user_set_password' %}menu-active{% endif %}"><span class="icon-[tabler--user-cog] size-5"></span>Foydalanuvchilar{% if pending_signup_count %}<span class="badge badge-warning badge-sm ms-auto" title="Tasdiq kutayotgan arizalar">{{ pending_signup_count }}</span>{% endif %}</a></li>
         <li><a href="{% url 'admin:index' %}"><span class="icon-[tabler--settings] size-5"></span>Boshqaruv paneli</a></li>
       {% endif %}
     </ul>

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import documents, objektivka, scholar, telegram, views
+from . import documents, objektivka, registration, scholar, telegram, views
 
 urlpatterns = [
     path("profil/", views.profile, name="profile"),
@@ -17,6 +17,10 @@ urlpatterns = [
     path("profil/telegram/uzish/", telegram.disconnect, name="telegram_disconnect"),
     path("telegram/webhook/<str:secret>/", telegram.webhook, name="telegram_webhook"),
     path("foydalanuvchilar/<int:pk>/rasm/", views.user_photo, name="user_photo"),
+    path("royxatdan-otish/", registration.register, name="register"),
+    path("royxatdan-otish/yuborildi/", registration.register_done, name="register_done"),
+    path("foydalanuvchilar/<int:pk>/tasdiqlash/", registration.approve, name="user_approve"),
+    path("foydalanuvchilar/<int:pk>/rad-etish/", registration.reject, name="user_reject"),
     path("foydalanuvchilar/", views.user_list, name="user_list"),
     path("foydalanuvchilar/yangi/", views.user_create, name="user_create"),
     path("foydalanuvchilar/import/", views.user_import, name="user_import"),

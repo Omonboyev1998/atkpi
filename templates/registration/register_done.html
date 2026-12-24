@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Ariza yuborildi{% endblock %}
+{% block body %}
+<div class="from-primary/15 via-base-200 to-base-200 flex min-h-screen items-center justify-center bg-gradient-to-br p-4">
+  <div class="card w-full max-w-md shadow-lg">
+    <div class="card-body items-center p-8 text-center">
+      <span class="bg-success/15 text-success mb-3 flex size-16 items-center justify-center rounded-full"><span class="icon-[tabler--circle-check] size-9"></span></span>
+      <h1 class="text-xl font-semibold">Ariza yuborildi{% if name %}, {{ name }}{% endif %}!</h1>
+      <p class="text-base-content/70 mt-2">Administrator arizangizni ko'rib chiqib, lavozim va ish stajingizni belgilaydi. Tasdiqlangach, ro'yxatdan o'tishda kiritgan login va parolingiz bilan kirasiz.</p>
+      <a class="btn btn-primary mt-6" href="{% url 'login' %}">Kirish sahifasiga</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

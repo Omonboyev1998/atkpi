@@ -43,6 +43,16 @@
   </div>
 </div>
 
+{% with u=request.user %}
+<div class="card mb-6"><div class="card-body flex-row flex-wrap items-center gap-x-8 gap-y-3 py-4">
+  <div class="flex items-center gap-2 text-sm font-medium"><span class="icon-[tabler--lock] text-base-content/50 size-4"></span>Administrator belgilaydi</div>
+  <div><div class="text-base-content/50 text-xs">Lavozimi</div><div class="font-medium">{{ u.get_position_display|default:"—" }}</div></div>
+  <div><div class="text-base-content/50 text-xs">Stavka</div><div class="font-medium">{{ u.rate|num }}</div></div>
+  <div><div class="text-base-content/50 text-xs">Ish staji</div><div class="font-medium">{% if u.pedagogical_experience is not None %}{{ u.pedagogical_experience }} yil{% else %}—{% endif %}</div></div>
+  {% if u.hire_date %}<div><div class="text-base-content/50 text-xs">Kafedraga kirgan</div><div class="font-medium">{{ u.hire_date|date:"d.m.Y" }}</div></div>{% endif %}
+  <p class="text-base-content/50 ms-auto text-xs">Xato bo'lsa, kafedra administratoriga murojaat qiling.</p>
+</div></div>
+{% endwith %}
 {% if form.non_field_errors %}<div class="alert alert-soft alert-error mb-5">{{ form.non_field_errors|join:" " }}</div>{% endif %}
 <div class="grid gap-6 lg:grid-cols-2">
   {% for section, names in sections %}

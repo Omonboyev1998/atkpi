@@ -9,7 +9,11 @@
         <h1 class="text-2xl font-semibold">{{ SITE_TITLE }}</h1>
         <p class="text-base-content/60 mt-1 text-sm">{{ KAFEDRA_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</p>
       </div>
-      {% if form.errors %}<div class="alert alert-soft alert-error mb-4 flex items-center gap-2 text-sm"><span class="icon-[tabler--alert-triangle] size-5"></span>Login yoki parol noto'g'ri.</div>{% endif %}
+      {% if form.errors %}{% with code=form.non_field_errors.as_data.0.code %}
+      <div class="alert alert-soft {% if code == 'pending' %}alert-warning{% else %}alert-error{% endif %} mb-4 flex items-start gap-2 text-sm">
+        <span class="{% if code == 'pending' %}icon-[tabler--hourglass]{% else %}icon-[tabler--alert-triangle]{% endif %} size-5 shrink-0"></span>
+        {% if code == 'pending' or code == 'rejected' %}{{ form.non_field_errors.0 }}{% else %}Login yoki parol noto'g'ri.{% endif %}</div>
+      {% endwith %}{% endif %}
       <form method="post" class="space-y-4">{% csrf_token %}
         <div>
           <label class="label-text" for="id_username">Login</label>
@@ -22,7 +26,13 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button class="btn btn-primary btn-block" type="submit">Kirish</button>
       </form>
+      {% if ALLOW_REGISTRATION %}
+      <div class="divider text-base-content/50 my-5 text-xs">yoki</div>
+      <a class="btn btn-soft btn-primary btn-block" href="{% url 'register' %}"><span class="icon-[tabler--user-plus] size-5"></span>Ro'yxatdan o'tish</a>
+      <p class="text-base-content/50 mt-3 text-center text-xs">Ro'yxatdan o'tgach, administrator tasdiqlaydi.</p>
+      {% else %}
       <p class="text-base-content/60 mt-5 text-center text-sm">Login va parolni kafedra administratoridan oling.</p>
+      {% endif %}
     </div>
   </div>
 </div>

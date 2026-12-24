@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 
 from .models import User
@@ -42,14 +42,14 @@ UZ_LABELS = {"last_name": "Familiya", "first_name": "Ism", "email": "E-pochta", 
 
 
 class ProfileForm(BootstrapMixin, forms.ModelForm):
-    """O'qituvchi o'z profilini tahrirlaydi (rol va lavozimni faqat admin o'zgartiradi)."""
+    """O'qituvchi o'z profilini tahrirlaydi. Rol, lavozim, stavka va ish stajini faqat administrator belgilaydi."""
 
     class Meta:
         model = User
         fields = [
             "last_name", "first_name", "middle_name", "gender", "birth_date", "phone", "email", "photo",
             "education_institution", "graduation_year", "specialty",
-            "academic_degree", "academic_title", "science_field", "pedagogical_experience",
+            "academic_degree", "academic_title", "science_field",
             "orcid", "scopus_id", "google_scholar", "h_index", "scopus_citations", "bio",
         ]
         widgets = {"birth_date": DATE, "bio": forms.Textarea(attrs={"rows": 3})}
@@ -86,8 +86,8 @@ class UserAdminForm(BootstrapMixin, forms.ModelForm):
         model = User
         fields = [
             "username", "role", "last_name", "first_name", "middle_name", "email", "phone",
-            "position", "employment_type", "rate", "hire_date", "academic_degree", "academic_title",
-            "is_active",
+            "position", "employment_type", "rate", "hire_date", "pedagogical_experience",
+            "academic_degree", "academic_title", "is_active",
         ]
         widgets = {"hire_date": DATE}
         labels = UZ_LABELS
@@ -130,3 +130,102 @@ class AdminSetPasswordForm(BootstrapMixin, SetPasswordForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._apply_bootstrap()
+
+
+# --------------------------------------------------------------------------- o'zi ro'yxatdan o'tish
+
+class RegistrationForm(BootstrapMixin, forms.ModelForm):
+    """O'qituvchi o'zi ro'yxatdan o'tadi; hisob administrator tasdiqlaguncha faol emas.
+    Lavozim, stavka va ish staji bu yerda so'ralmaydi — ularni administrator belgilaydi."""
+
+    password1 = forms.CharField(label="Parol", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+                                help_text="Kamida 8 belgi; faqat raqamlardan iborat bo'lmasin.")
+    password2 = forms.CharField(label="Parolni takrorlang",
+                                widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    website = forms.CharField(required=False, widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"}))
+
+    class Meta:
+        model = User
+        fields = ["last_name", "first_name", "middle_name", "phone", "email", "username"]
+        labels = UZ_LABELS
+        help_texts = {"username": "Tizimga kirish uchun: lotin harflari, raqamlar va . _ - belgilari."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for f in ("last_name", "first_name", "middle_name", "phone"):
+            self.fields[f].required = True
+        self.fields["phone"].widget.attrs["placeholder"] = "+998 90 123 45 67"
+        self.fields["username"].widget.attrs["autocomplete"] = "username"
+        self._apply_bootstrap()
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Bu login band. Boshqasini tanlang.")
+        return username
+
+    def clean(self):
+        data = super().clean()
+        if data.get("website"):  # bot tuzog'i — odam bu maydonni ko'rmaydi
+            raise forms.ValidationError("So'rov qabul qilinmadi.")
+        p1, p2 = data.get("password1"), data.get("password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("password2", "Parollar bir xil emas.")
+        elif p1:
+            probe = User(username=data.get("username") or "", first_name=data.get("first_name") or "",
+                         last_name=data.get("last_name") or "", email=data.get("email") or "")
+            try:
+                validate_password(p1, probe)
+            except forms.ValidationError as e:
+                self.add_error("password1", e)
+        return data
+
+    def save(self, commit=True):
+        from .models import Approval, Role
+
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data["password1"])
+        user.role = Role.PO
+        user.is_active = False
+        user.approval = Approval.PENDING
+        if commit:
+            user.save()
+        return user
+
+
+class ApproveForm(BootstrapMixin, forms.ModelForm):
+    """Administrator arizani tasdiqlaydi: lavozim va ish stajini belgilaydi."""
+
+    class Meta:
+        model = User
+        fields = ["position", "pedagogical_experience", "rate"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["position"].required = True
+        self.fields["position"].choices = [("", "Tanlang")] + [c for c in self.fields["position"].choices if c[0]]
+        self.fields["pedagogical_experience"].required = True
+        self.fields["pedagogical_experience"].label = "Ish staji (yil)"
+        self._apply_bootstrap()
+
+
+class LoginForm(AuthenticationForm):
+    """Tasdiqlanmagan yoki rad etilgan hisob uchun aniq xabar beradi."""
+
+    def clean(self):
+        try:
+            return super().clean()
+        except forms.ValidationError:
+            from .models import Approval
+
+            username, password = self.cleaned_data.get("username"), self.cleaned_data.get("password")
+            user = User.objects.filter(username=username).first() if username else None
+            if user and password and user.check_password(password):
+                if user.approval == Approval.PENDING:
+                    raise forms.ValidationError(
+                        "Arizangiz administrator tomonidan ko'rib chiqilmoqda. Tasdiqlangach kira olasiz.",
+                        code="pending")
+                if user.approval == Approval.REJECTED:
+                    reason = f" Sabab: {user.rejection_reason}" if user.rejection_reason else ""
+                    raise forms.ValidationError(f"Arizangiz rad etilgan.{reason}", code="rejected")
+            raise

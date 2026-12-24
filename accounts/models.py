@@ -52,8 +52,17 @@ def user_photo_path(instance, filename):
     return f"photos/{instance.username}.{ext}"
 
 
+class Approval(models.TextChoices):
+    APPROVED = "approved", "Tasdiqlangan"
+    PENDING = "pending", "Tasdiq kutilmoqda"
+    REJECTED = "rejected", "Rad etilgan"
+
+
 class User(AbstractUser):
     role = models.CharField("Rol", max_length=10, choices=Role.choices, default=Role.PO)
+    approval = models.CharField("Ro'yxatdan o'tish holati", max_length=10, choices=Approval.choices,
+                                default=Approval.APPROVED)
+    rejection_reason = models.CharField("Rad etish sababi", max_length=300, blank=True)
     middle_name = models.CharField("Otasining ismi", max_length=100, blank=True)
 
     # Ish joyi ma'lumotlari

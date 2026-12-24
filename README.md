@@ -164,3 +164,7 @@ data/              SHIR reja 2026-2027 (Excel)
 - **Yillik hisobot (ZIP)**: o'qituvchi bo'yicha — ish reja, hisobot, PDF, ishlar ro'yxati (Excel) va `Asoslar/` papkasida bo'limlarga ajratilgan tasdiqlovchi hujjatlar. Mudir butun kafedra ZIP'ini «Hisobot» sahifasidan oladi.
 - **Reyting** barcha o'qituvchilarga ochiq: o'rin, yillik reja foizi, KPI ball (to'plangan / reja bo'yicha mumkin).
 - Shablonni yangilash: `python scripts/make_shir_template.py namuna.docx activities/docx_templates/shir.docx`.
+
+## O'qituvchining o'zi ro'yxatdan o'tishi
+
+Kirish sahifasida «Ro'yxatdan o'tish» tugmasi bor. O'qituvchi F.I.Sh., telefon, e-pochta, login va parolni kiritadi. Hisob «tasdiq kutilmoqda» holatida yaratiladi va tizimga kira olmaydi; administratorlarga bildirishnoma boradi. Administrator «Foydalanuvchilar» sahifasida lavozim, ish staji va stavkani belgilab tasdiqlaydi yoki sabab yozib rad etadi. Lavozim, stavka va stajni o'qituvchi o'zi o'zgartira olmaydi. O'chirish uchun: `ALLOW_REGISTRATION=0`.

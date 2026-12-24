@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Ro'yxatdan o'tish{% endblock %}
+{% block body %}
+<div class="from-primary/15 via-base-200 to-base-200 flex min-h-screen items-center justify-center bg-gradient-to-br p-4">
+  <div class="card w-full max-w-xl shadow-lg">
+    <div class="card-body p-8">
+      <div class="mb-6 flex items-center gap-4">
+        <span class="bg-primary text-primary-content rounded-box flex size-12 shrink-0 items-center justify-center"><span class="icon-[tabler--user-plus] size-7"></span></span>
+        <div><h1 class="text-xl font-semibold">Ro'yxatdan o'tish</h1>
+          <p class="text-base-content/60 text-sm">{{ SITE_TITLE }} · {{ KAFEDRA_NAME }}</p></div>
+      </div>
+      <div class="alert alert-soft alert-info mb-5 flex items-start gap-2 text-sm">
+        <span class="icon-[tabler--info-circle] size-5 shrink-0"></span>
+        <span>Arizangizni administrator ko'rib chiqadi va lavozim hamda ish stajingizni belgilaydi. Tasdiqlangach shu login va parol bilan kirasiz.</span>
+      </div>
+      {% if form.non_field_errors %}<div class="alert alert-soft alert-error mb-4 text-sm">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <form method="post" novalidate class="space-y-4">{% csrf_token %}
+        <div class="grid gap-4 sm:grid-cols-3">
+          {% include "includes/cfield.html" with field=form.last_name %}
+          {% include "includes/cfield.html" with field=form.first_name %}
+          {% include "includes/cfield.html" with field=form.middle_name %}
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {% include "includes/cfield.html" with field=form.phone %}
+          {% include "includes/cfield.html" with field=form.email %}
+        </div>
+        <div class="border-base-content/10 grid gap-4 border-t pt-4 sm:grid-cols-3">
+          {% include "includes/cfield.html" with field=form.username hint=form.username.help_text %}
+          {% include "includes/cfield.html" with field=form.password1 hint=form.password1.help_text %}
+          {% include "includes/cfield.html" with field=form.password2 %}
+        </div>
+        <div class="absolute -left-[9999px]" aria-hidden="true">{{ form.website }}</div>
+        <button class="btn btn-primary btn-block" type="submit">Ariza yuborish</button>
+      </form>
+      <p class="text-base-content/60 mt-5 text-center text-sm">Hisobingiz bormi? <a class="link link-primary" href="{% url 'login' %}">Kirish</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

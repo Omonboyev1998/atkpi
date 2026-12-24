@@ -24,6 +24,7 @@ def site(request):
         "SITE_TITLE": settings.SITE_TITLE,
         "KAFEDRA_NAME": settings.KAFEDRA_NAME,
         "ORG_NAME": settings.ORG_NAME,
+        "ALLOW_REGISTRATION": settings.ALLOW_REGISTRATION,
     }
     user = getattr(request, "user", None)
     if user and user.is_authenticated:
@@ -37,4 +38,7 @@ def site(request):
         if user.can_review_any:
             from .review import pending_for
             ctx["pending_review_count"] = pending_for(user).count()
+        if user.is_admin_role:
+            from accounts.models import Approval, User
+            ctx["pending_signup_count"] = User.objects.filter(approval=Approval.PENDING).count()
     return ctx

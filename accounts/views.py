@@ -18,7 +18,7 @@ def profile(request):
 
 PROFILE_SECTIONS = [
     ("Asosiy ma'lumotlar", ["last_name", "first_name", "middle_name", "gender", "birth_date", "phone", "email", "photo"]),
-    ("Ma'lumoti", ["education_institution", "graduation_year", "specialty", "pedagogical_experience"]),
+    ("Ma'lumoti", ["education_institution", "graduation_year", "specialty"]),
     ("Ilmiy daraja va unvon", ["academic_degree", "academic_title", "science_field"]),
     ("Ilmiy profillar", ["orcid", "scopus_id", "google_scholar", "h_index", "scopus_citations", "bio"]),
 ]
@@ -53,14 +53,27 @@ def user_photo(request, pk):
 
 @role_required()
 def user_list(request):
+    from .forms import ApproveForm
+    from .models import Approval
+
+    status = request.GET.get("holat", "")
     users = User.objects.all()
+    pending = list(User.objects.filter(approval=Approval.PENDING).order_by("date_joined"))
+    for p in pending:
+        p.approve_form = ApproveForm(instance=p, prefix=f"a{p.pk}", initial={"rate": 1})
+    if status in (Approval.PENDING, Approval.REJECTED):
+        users = users.filter(approval=status)
+    else:
+        users = users.exclude(approval=Approval.PENDING)
     q = request.GET.get("q", "").strip()
     role = request.GET.get("role", "")
     if q:
         users = users.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(username__icontains=q))
     if role:
         users = users.filter(role=role)
-    return render(request, "accounts/user_list.html", {"users": users, "q": q, "role": role, "roles": Role.choices})
+    return render(request, "accounts/user_list.html", {
+        "users": users, "q": q, "role": role, "roles": Role.choices, "pending": pending, "status": status,
+        "rejected_count": User.objects.filter(approval=Approval.REJECTED).count()})
 
 
 @role_required()

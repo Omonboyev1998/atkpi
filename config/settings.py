@@ -124,6 +124,8 @@ MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "20"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 
 LOGIN_URL = "login"
+# O'qituvchilar o'zi ro'yxatdan o'tishi (administrator tasdiqlaydi). O'chirish: ALLOW_REGISTRATION=0
+ALLOW_REGISTRATION = os.environ.get("ALLOW_REGISTRATION", "1").lower() not in ("0", "false", "no")
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
 
