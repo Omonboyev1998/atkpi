@@ -29,10 +29,13 @@
         <a class="btn btn-soft btn-success btn-sm grow" href="{% url 'teacher_export' teacher.pk %}"><span class="icon-[tabler--file-spreadsheet] size-4"></span>Excel</a>
         <a class="btn btn-soft btn-error btn-sm grow" href="{% url 'teacher_pdf' teacher.pk %}" target="_blank"><span class="icon-[tabler--file-type-pdf] size-4"></span>PDF</a>
       </div>
+      {% for i, label in shir_posts %}
+      {% if shir_posts|length > 1 %}<div class="text-base-content/60 -mb-1 text-xs">{{ label }}</div>{% endif %}
       <div class="flex gap-2">
-        <a class="btn btn-soft btn-info btn-sm grow" href="{% url 'shir_of' teacher.pk %}" title="Shaxsiy ish reja — yil boshidagi reja"><span class="icon-[tabler--file-type-docx] size-4"></span>Ish reja</a>
-        <a class="btn btn-soft btn-info btn-sm grow" href="{% url 'shir_of' teacher.pk %}?tur=hisobot" title="Shaxsiy ish reja — «Amalda» ustunlari va reyting ballari bilan"><span class="icon-[tabler--file-type-docx] size-4"></span>Hisobot</a>
+        <a class="btn btn-soft btn-info btn-sm grow" href="{% url 'shir_of' teacher.pk %}?post={{ i }}" title="Shaxsiy ish reja — yil boshidagi reja"><span class="icon-[tabler--file-type-docx] size-4"></span>Ish reja</a>
+        <a class="btn btn-soft btn-info btn-sm grow" href="{% url 'shir_of' teacher.pk %}?post={{ i }}&tur=hisobot" title="Shaxsiy ish reja — «Amalda» ustunlari va reyting ballari bilan"><span class="icon-[tabler--file-type-docx] size-4"></span>Hisobot</a>
       </div>
+      {% endfor %}
       <a class="btn btn-primary btn-sm" href="{% url 'teacher_zip' teacher.pk %}" title="Ish reja, hisobot, ro'yxat va barcha tasdiqlovchi hujjatlar"><span class="icon-[tabler--file-zip] size-4"></span>Yillik hisobot + asoslar (ZIP)</a>
     </div>
   </div>
@@ -47,6 +50,7 @@
 </nav>
 
 <div id="t-plan" role="tabpanel" aria-labelledby="tab-plan">
+  {% if post_summary %}{% include "includes/post_summary.html" with posts=post_summary %}{% endif %}
   <div class="mb-6 grid gap-4 md:grid-cols-3">
     {% for g in progress.groups %}
     <div class="card"><div class="card-body">

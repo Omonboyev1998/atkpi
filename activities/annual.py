@@ -64,8 +64,10 @@ def shir_download(request, pk=None):
         raise PermissionDenied
     year = _get_year(request)
     actual = request.GET.get("tur") == "hisobot"
-    return FileResponse(shir.build(teacher, year, with_actual=actual), as_attachment=True,
-                        filename=shir.filename(teacher, year, actual), content_type=DOCX)
+    post = int(request.GET["post"]) if request.GET.get("post", "").isdigit() else 0
+    post = min(post, max(len(teacher.position_parts()) - 1, 0))
+    return FileResponse(shir.build(teacher, year, with_actual=actual, post=post), as_attachment=True,
+                        filename=shir.filename(teacher, year, actual, post), content_type=DOCX)
 
 
 # --------------------------------------------------------------------------- ZIP
@@ -116,8 +118,10 @@ def _copy_file(zf, field, arcname):
 
 def add_teacher(zf, teacher, year, prefix=""):
     root = PurePosixPath(prefix) if prefix else PurePosixPath()
-    zf.writestr(str(root / shir.filename(teacher, year, True)), shir.build(teacher, year, True).getvalue())
-    zf.writestr(str(root / shir.filename(teacher, year, False)), shir.build(teacher, year, False).getvalue())
+    for post, _ in shir.posts_of(teacher):
+        for actual in (True, False):
+            zf.writestr(str(root / shir.filename(teacher, year, actual, post)),
+                        shir.build(teacher, year, actual, post).getvalue())
     acts = list(activities_for(teacher, year).filter(status=Status.APPROVED)
                 .select_related("category", "user").prefetch_related("co_users").order_by("category__order", "date"))
     progress = user_progress(teacher, year)

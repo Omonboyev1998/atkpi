@@ -23,6 +23,18 @@ class Position(models.TextChoices):
     STAJOR = "stajor", "Stajor-o'qituvchi"
 
 
+# Lavozim pog'onalari — yuqoridan pastga. O'rindoshlik lavozimi asosiydan bir pog'ona past bo'ladi.
+RANKS = ["professor", "dotsent", "katta", "assistent", "stajor"]
+
+
+def lower_rank(position):
+    """Asosiy lavozimdan bir pog'ona past lavozim (o'rindoshlik uchun); yo'q bo'lsa — None."""
+    if position not in RANKS:
+        return None
+    i = RANKS.index(position)
+    return RANKS[i + 1] if i + 1 < len(RANKS) else None
+
+
 class Degree(models.TextChoices):
     NONE = "", "Yo'q"
     PHD = "phd", "Falsafa doktori (PhD)"
@@ -190,13 +202,23 @@ class User(AbstractUser):
 
     # ---- lavozimlar (asosiy + o'rindoshlik)
     def position_parts(self):
-        """[(lavozim, stavka, belgi)] — asosiy lavozim va qo'shimchalari (o'rindoshlik)."""
-        parts = [(self.position, self.rate, "asosiy")] if self.position else []
-        if self.pk:
+        """[(lavozim, stavka, belgi)] — asosiy shtat va ichki o'rindoshlik.
+
+        O'rindoshlik lavozimi har doim asosiydan bir pog'ona past (lower_rank) — asosiy lavozim
+        o'zgarsa, o'rindoshlik ham avtomatik o'zgaradi."""
+        if not self.position:
+            return []
+        parts = [(self.position, self.rate, "asosiy")]
+        low = lower_rank(self.position)
+        if self.pk and low:
             extras = getattr(self, "_prefetched_objects_cache", {}).get("extra_positions")
             for e in (extras if extras is not None else self.extra_positions.all()):
-                parts.append((e.position, e.rate, e.get_kind_display()))
+                parts.append((low, e.rate, "o'rindoshlik"))
         return parts
+
+    @property
+    def has_extra_post(self):
+        return len(self.position_parts()) > 1
 
     @property
     def total_rate(self):
@@ -213,7 +235,9 @@ class User(AbstractUser):
 
         def num(v):
             return f"{v.normalize():f}".replace(".", ",")
-        return " + ".join(f"{names.get(p, p)} ({num(r)})" for p, r, _ in parts)
+        main = f"{names.get(parts[0][0])} ({num(parts[0][1])})"
+        extra = ", ".join(f"{names.get(p, p)} — o'rindosh ({num(r)})" for p, r, _ in parts[1:])
+        return f"{main} + {extra}"
 
     PROFILE_FIELDS = [
         "last_name", "first_name", "middle_name", "email", "phone", "birth_date", "position", "hire_date", "photo",

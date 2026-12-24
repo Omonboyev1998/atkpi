@@ -69,23 +69,80 @@ def _rate_txt(r):
     return fmt_num(r).replace(".", ",")
 
 
-def resolve_plan_parts(parts, individual):
-    """Bir nechta lavozim (asosiy + o'rindoshlik) uchun reja.
+def post_plan(norm, rate, individual=None):
+    """Bitta shtat (asosiy yoki o'rindoshlik) rejasi: individual reja yoki norma × stavka (yaxlitlangan)."""
+    if individual is not None:
+        return individual.value if individual.value and individual.value > 0 else None
+    if norm is None or not norm.value:
+        return None
+    return scale_by_rate(norm.value, rate)
 
-    parts — [(norm, stavka, lavozim nomi)]. Reja = Σ norma × stavka, oxirida bir marta yaxlitlanadi."""
-    if individual is not None or len(parts) <= 1:
+
+def resolve_plan_parts(parts, individual):
+    """Asosiy shtat + o'rindoshlik: har biri alohida reja (o'z normasi × stavkasi), jami — yig'indisi.
+
+    parts — [(norm, stavka, lavozim nomi)]. Mudirning individual rejasi asosiy shtatga qo'llanadi."""
+    if len(parts) <= 1:
         norm, rate = (parts[0][0], parts[0][1]) if parts else (None, ONE)
         return resolve_plan(norm, rate, individual)
-    terms = [(n, r, label) for n, r, label in parts if n is not None]
-    if not terms:
+    if all(n is None for n, _, _ in parts) and individual is None:
         return None, "", "", ""
-    total = sum((n.value * r for n, r, _ in terms if n.value and n.value > 0), Decimal(0))
+    terms, total = [], Decimal(0)
+    for i, (n, r, label) in enumerate(parts):
+        v = post_plan(n, r, individual if i == 0 else None)
+        total += v or 0
+        kind = "asosiy" if i == 0 else "o'rindoshlik"
+        how = "individual" if i == 0 and individual is not None else f"{fmt_num(n.value) if n and n.value else 0} × {_rate_txt(r)}"
+        terms.append(f"{label} ({kind}): {how} → {fmt_num(v) or 0}")
     if total <= 0:
-        return None, "0", "Bu lavozimlar uchun reja yo'q", "multi"
-    plan = max(total.quantize(ONE, rounding=ROUND_HALF_UP), ONE)
-    title = " + ".join(f"{label}: {fmt_num(n.value or 0)} × {_rate_txt(r)}" for n, r, label in terms)
-    title += f" = {_rate_txt(total)}" + (f" → {fmt_num(plan)}" if plan != total else "")
-    return plan, fmt_num(plan), title, "multi"
+        return None, "0", "; ".join(terms), "multi"
+    return total, fmt_num(total), "; ".join(terms) + f"; jami {fmt_num(total)}", (
+        "individual" if individual is not None else "multi")
+
+
+def post_plans(user, year):
+    """Har bir shtat uchun alohida reja va unga taqsimlangan tasdiqlangan ishlar.
+
+    Taqsimot (har bir faoliyat turi bo'yicha, sana tartibida): avval asosiy shtat rejasi to'ldiriladi,
+    so'ng o'rindoshlik rejasi; hammasidan ortgani asosiy shtatga «rejadan tashqari» bo'lib yoziladi."""
+    from accounts.models import Position
+
+    parts = user.position_parts()
+    if not parts or not year:
+        return []
+    names = dict(Position.choices)
+    cats = active_categories()
+    norms = defaultdict(dict)
+    for n in PlanNorm.objects.filter(year=year, position__in=[p for p, _, _ in parts]):
+        norms[n.position][n.category_id] = n
+    overrides = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=user)}
+    acts = defaultdict(list)
+    for a in (activities_for(user, year).filter(status=Status.APPROVED).select_related("category")
+              .order_by("date", "pk")):
+        acts[a.category_id].append(a)
+    posts = [{"index": i, "position": p, "position_name": names.get(p, p), "rate": r, "is_main": i == 0,
+              "rows": []} for i, (p, r, _) in enumerate(parts)]
+    for cat in cats:
+        plans = [post_plan(norms[p].get(cat.id), r, overrides.get(cat.id) if i == 0 else None)
+                 for i, (p, r, _) in enumerate(parts)]
+        caps = [v or Decimal(0) for v in plans]
+        assigned = [[] for _ in parts]
+        for a in acts.get(cat.id, []):
+            for i in range(len(parts)):
+                if caps[i] > 0:
+                    assigned[i].append(a)
+                    caps[i] -= a.quantity
+                    break
+            else:
+                assigned[0].append(a)
+        for i, post in enumerate(posts):
+            done = sum((a.quantity for a in assigned[i]), Decimal(0))
+            plan = plans[i]
+            post["rows"].append({"category": cat, "plan": plan, "acts": assigned[i], "done": done,
+                                 "percent": min(100, int(round(done / plan * 100))) if plan else None})
+    for post in posts:
+        post["overall"] = _avg([r["percent"] for r in post["rows"]])
+    return posts
 
 
 def plan_parts_for(user, norms_by_position):

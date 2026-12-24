@@ -999,46 +999,82 @@ class MultiPositionAndDebtTests(TestCase):
 
     def test_two_positions_plan(self):
         from accounts.models import ExtraPosition
-        from .services import user_progress
-        ExtraPosition.objects.create(user=self.t, position=Position.KATTA, rate=Decimal("0.5"))
+        from .services import post_plans, scale_by_rate, user_progress
+        # o'rindoshlik lavozimi bazada nima bo'lmasin — har doim asosiydan bir pog'ona past
+        ExtraPosition.objects.create(user=self.t, position=Position.PROFESSOR, rate=Decimal("0.5"))
         t = User.objects.get(pk=self.t.pk)
+        self.assertEqual([p for p, _, _ in t.position_parts()], [Position.DOTSENT, Position.KATTA])
         self.assertEqual(t.total_rate, Decimal("1.5"))
-        self.assertIn("+", t.position_label)
+        self.assertIn("o'rindosh", t.position_label)
+        posts = post_plans(t, self.year)
+        self.assertEqual(len(posts), 2)
         rows = {r.category.code: r for r in user_progress(t, self.year)["rows"]}
         checked = 0
-        for code, r in rows.items():
+        for i, row in enumerate(posts[1]["rows"]):
+            code = row["category"].code
             d, k = self._norm(code, Position.DOTSENT), self._norm(code, Position.KATTA)
-            total = d + k * Decimal("0.5")
-            if total > 0 and d > 0 and k > 0 and r.plan_source != "individual":
-                from decimal import ROUND_HALF_UP
-                self.assertEqual(r.plan, max(total.quantize(Decimal(1), rounding=ROUND_HALF_UP), Decimal(1)), code)
+            main = posts[0]["rows"][i]["plan"] or 0
+            self.assertEqual(row["plan"], scale_by_rate(k, Decimal("0.5")) if k else None, code)
+            if rows[code].plan:
+                self.assertEqual(rows[code].plan, main + (row["plan"] or 0), code)  # jami = ikki reja yig'indisi
                 checked += 1
         self.assertGreater(checked, 0)
-        # SHIR sarlavhasida ikkala lavozim
+        # taqsimot: avval asosiy reja to'ladi, ortig'i o'rindoshlikka
+        idx, code = next((i, r["category"].code) for i, r in enumerate(posts[0]["rows"])
+                         if r["plan"] and posts[1]["rows"][i]["plan"])
+        cat = Category.objects.get(code=code)
+        main_plan = posts[0]["rows"][idx]["plan"]
+        for k in range(int(main_plan) + 1):
+            Activity.objects.create(user=self.t, year=self.year, category=cat, title=f"Ish {k}",
+                                    date=self.year.start_date + timedelta(days=10 + k), quantity=1,
+                                    status=Status.APPROVED)
+        posts = post_plans(t, self.year)
+        self.assertEqual(posts[0]["rows"][idx]["done"], main_plan)
+        self.assertEqual(posts[1]["rows"][idx]["done"], 1)
+        # har bir shtatga alohida shaxsiy ish reja
         from . import shir
         import docx, io
-        d = docx.Document(io.BytesIO(shir.build(t, self.year, False).read()))
-        text = "\n".join(p.text for p in d.paragraphs)
-        self.assertIn("dotsent (1 meʼyor), katta oʻqituvchi (0,5 meʼyor)", text)
+        main_doc = "\n".join(p.text for p in docx.Document(io.BytesIO(shir.build(t, self.year, False, 0).read())).paragraphs)
+        extra_doc = "\n".join(p.text for p in docx.Document(io.BytesIO(shir.build(t, self.year, True, 1).read())).paragraphs)
+        self.assertIn("dotsent (1 meʼyor)", main_doc)
+        self.assertNotIn("oʻrindoshlik", main_doc.split("ISH REJASI")[1][:200])
+        self.assertIn("katta oʻqituvchi — ichki oʻrindoshlik (0,5 meʼyor)", extra_doc)
+        self.assertTrue(shir.filename(t, self.year, True, 1).endswith("_orindoshlik.docx"))
+        self.client.force_login(self.t)
+        r = self.client.get(reverse("shir_my") + "?post=1&tur=hisobot")
+        self.assertIn("_orindoshlik", r["Content-Disposition"])
+        # bosh sahifa va profil — ikkala reja alohida ko'rsatiladi
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, "Ichki o'rindoshlik")
+        self.client.force_login(self.mudir)
+        self.assertContains(self.client.get(reverse("teacher_detail", args=[self.t.pk])), "Asosiy shtat")
 
     def test_admin_sets_extra_position_with_limit(self):
+        from accounts.models import EmploymentType
         self.client.force_login(self.admin)
         url = reverse("user_edit", args=[self.t.pk])
         base = {"username": "t", "role": "po", "last_name": "Valiyev", "first_name": "Ali", "position": Position.DOTSENT,
-                "employment_type": "asosiy", "rate": "1", "is_active": "on",
-                "x-TOTAL_FORMS": "1", "x-INITIAL_FORMS": "0", "x-MIN_NUM_FORMS": "0", "x-MAX_NUM_FORMS": "2"}
-        from accounts.models import EmploymentType
-        base["employment_type"] = EmploymentType.MAIN
-        r = self.client.post(url, {**base, "x-0-position": Position.KATTA, "x-0-rate": "1", "x-0-kind": "ichki"})
-        self.assertEqual(r.status_code, 200)  # 1 + 1 = 2 > 1,5
+                "employment_type": EmploymentType.MAIN, "rate": "1", "is_active": "on",
+                "x-TOTAL_FORMS": "1", "x-INITIAL_FORMS": "0", "x-MIN_NUM_FORMS": "0", "x-MAX_NUM_FORMS": "1"}
+        r = self.client.post(url, {**base, "x-0-rate": "0.75"})          # o'rindoshlik 0,5 dan oshmaydi
+        self.assertEqual(r.status_code, 200)
         self.assertFalse(self.t.extra_positions.exists())
-        r = self.client.post(url, {**base, "x-0-position": Position.KATTA, "x-0-rate": "0.5", "x-0-kind": "ichki"})
+        r = self.client.post(url, {**base, "position": Position.STAJOR, "x-0-rate": "0.5"})  # pastroq pog'ona yo'q
+        self.assertContains(r, "bir pog&#x27;ona past")
+        r = self.client.post(url, {**base, "x-0-rate": "0.5"})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(self.t.extra_positions.get().rate, Decimal("0.5"))
-        # bitta lavozimda 1,25 stavka
-        r = self.client.post(url, {**base, "rate": "1.25", "x-TOTAL_FORMS": "1", "x-INITIAL_FORMS": "1",
-                                   "x-0-id": self.t.extra_positions.get().pk, "x-0-position": Position.KATTA,
-                                   "x-0-rate": "0.25", "x-0-kind": "ichki"})
+        e = self.t.extra_positions.get()
+        self.assertEqual((e.rate, e.position), (Decimal("0.5"), Position.KATTA))
+        # bo'sh qoldirilsa — o'rindoshlik qo'shilmaydi; asosiy lavozim o'zgarsa — o'rindoshlik ham
+        r = self.client.post(url, {**base, "position": Position.PROFESSOR, "x-INITIAL_FORMS": "1",
+                                   "x-0-id": e.pk, "x-0-rate": "0.5"})
+        self.assertEqual(r.status_code, 302)
+        t = User.objects.get(pk=self.t.pk)
+        self.assertEqual([p for p, _, _ in t.position_parts()], [Position.PROFESSOR, Position.DOTSENT])
+        # 1,25 stavka bitta lavozimda + 0,25 o'rindosh = 1,5; ortig'i rad etiladi
+        r = self.client.post(url, {**base, "rate": "1.25", "x-INITIAL_FORMS": "1", "x-0-id": e.pk, "x-0-rate": "0.5"})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(url, {**base, "rate": "1.25", "x-INITIAL_FORMS": "1", "x-0-id": e.pk, "x-0-rate": "0.25"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(User.objects.get(pk=self.t.pk).total_rate, Decimal("1.5"))
 

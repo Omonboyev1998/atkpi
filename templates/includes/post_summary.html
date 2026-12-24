@@ -1,0 +1,15 @@
+{% load kafedra %}
+{# Asosiy shtat va o'rindoshlik — alohida rejalar bajarilishi #}
+<div class="mb-6 grid gap-4 md:grid-cols-2">
+  {% for p in posts %}
+  <div class="card"><div class="card-body gap-2 py-4">
+    <div class="flex items-center gap-2">
+      <span class="badge {% if p.is_main %}badge-primary{% else %}badge-secondary{% endif %} badge-soft badge-sm">{% if p.is_main %}Asosiy shtat{% else %}Ichki o'rindoshlik{% endif %}</span>
+      <span class="font-medium">{{ p.position_name }}</span><span class="text-base-content/60 text-sm">· {{ p.rate|num }} stavka</span>
+      <span class="ms-auto text-lg font-semibold tabular-nums">{{ p.overall|default:"0" }}%</span>
+    </div>
+    <div class="progress h-2"><div class="progress-bar progress-{{ p.overall|pct_color }}" style="width: {{ p.overall|default:0 }}%"></div></div>
+    <p class="text-base-content/50 text-xs">{% if p.is_main %}Tasdiqlangan ishlar avval shu rejaga yoziladi.{% else %}Asosiy reja to'lgan faoliyat turlari bo'yicha ishlar shu rejaga o'tadi.{% endif %}</p>
+  </div></div>
+  {% endfor %}
+</div>

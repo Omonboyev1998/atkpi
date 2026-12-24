@@ -51,7 +51,12 @@ def dashboard(request):
                                      .select_related("category")[:10])
         if year:
             from .control import debts
+            from .shir import posts_of
+            from .services import post_plans
             ctx["debts"] = debts(user, year)
+            ctx["shir_posts"] = posts_of(user)
+            if user.has_extra_post:
+                ctx["post_summary"] = post_plans(user, year)
             from .services import rating
             rows, _ = rating(year)
             me = next((r for r in rows if r["user"].pk == user.pk), None)
@@ -388,6 +393,11 @@ def teacher_detail(request, pk):
         "activities": acts[:50], "counts": counts, "is_self": request.user.pk == teacher.pk,
     }
     ctx.update(document_sections(request.user, teacher))
+    from .shir import posts_of
+    ctx["shir_posts"] = posts_of(teacher)
+    if year and teacher.has_extra_post:
+        from .services import post_plans
+        ctx["post_summary"] = post_plans(teacher, year)
     if year:
         from .services import rating
         _rows, _ = rating(year)

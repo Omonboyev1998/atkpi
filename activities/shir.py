@@ -58,31 +58,41 @@ def _dates(items):
     return text + (f" (+{len(ds) - 3})" if len(ds) > 3 else "")
 
 
-def collect(user, year):
-    """Har bir faoliyat turi bo'yicha reja (yillarga bo'lingan) va bajarilish."""
+def collect(user, year, post=0):
+    """Har bir faoliyat turi bo'yicha reja (yillarga bo'lingan) va bajarilish.
+
+    post — shtat tartib raqami: 0 asosiy, 1 ichki o'rindoshlik (alohida reja, alohida hujjat)."""
+    from .services import post_plans
+
     y1, y2 = year.start_date.year, year.end_date.year
-    progress = user_progress(user, year)
-    done = defaultdict(list)
-    for a in (activities_for(user, year).filter(status=Status.APPROVED)
-              .select_related("category").order_by("date")):
-        done[a.category_id].append(a)
+    posts = post_plans(user, year)
+    if posts:
+        p = posts[min(post, len(posts) - 1)]
+        source = [(r["category"], r["plan"], r["acts"], r["done"]) for r in p["rows"]]
+        overall = p["overall"]
+    else:  # lavozim kiritilmagan — eski yo'l (reja bo'sh)
+        progress = user_progress(user, year)
+        done = defaultdict(list)
+        for a in (activities_for(user, year).filter(status=Status.APPROVED)
+                  .select_related("category").order_by("date")):
+            done[a.category_id].append(a)
+        source = [(r.category, r.plan, done.get(r.category.id, []), r.done) for r in progress["rows"]]
+        overall = progress["overall"]
     rows = []
-    for r in progress["rows"]:
-        cat = r.category
-        plan = r.plan or ZERO
+    for cat, plan, acts, total_done in source:
+        plan = plan or ZERO
         first = plan // 2                      # kuzgi (1-yil) — yarmi, qolgani bahorgi (2-yil)
         second = plan - first
-        acts = done.get(cat.id, [])
         by_year = {y1: [a for a in acts if a.date.year == y1], y2: [a for a in acts if a.date.year != y1]}
         qty = {y: sum((a.quantity for a in items), ZERO) for y, items in by_year.items()}
-        total_done = r.done or ZERO
+        total_done = total_done or ZERO
         in_plan = min(total_done, plan) if plan else ZERO
         extra = total_done - in_plan
         rows.append({
             "cat": cat, "plan": plan, "plan_y": {y1: first, y2: second}, "acts": by_year, "qty": qty,
             "done": total_done, "in_plan": in_plan, "extra": extra, "points": cat.points,
         })
-    return {"y1": y1, "y2": y2, "rows": rows, "overall": progress["overall"]}
+    return {"y1": y1, "y2": y2, "rows": rows, "overall": overall}
 
 
 def section(rows, name):
@@ -165,8 +175,8 @@ def _replace_tokens(doc, values):
 
 # --------------------------------------------------------------------------- yasash
 
-def build(user, year, with_actual=True):
-    data = collect(user, year)
+def build(user, year, with_actual=True, post=0):
+    data = collect(user, year, post)
     y1, y2 = data["y1"], data["y2"]
     doc = docx.Document(str(TEMPLATE))
 
@@ -174,15 +184,17 @@ def build(user, year, with_actual=True):
     if not kafedra or kafedra.lower() == "kafedra":
         kafedra = DEFAULT_KAFEDRA
     fio = " ".join(x for x in [user.last_name, user.first_name, user.middle_name] if x) or user.username
-    # «dotsent (1 meʼyor)» yoki «dotsent (1 meʼyor), katta oʻqituvchi (0,5 meʼyor)» — oxirgi stavka shablonda
+    # Har bir shtat — alohida hujjat: «dotsent (1 meʼyor)» yoki
+    # «katta oʻqituvchi — ichki oʻrindoshlik (0,5 meʼyor)»
     from accounts.models import Position
     names = dict(Position.choices)
-    parts = [(typo(names.get(p, p)).lower(), _f(r)) for p, r, _ in user.position_parts()]
-    if not parts:
-        parts = [("lavozim ko'rsatilmagan", _f(user.rate) or "1")]
-    lavozim = ", ".join(f"{n} ({r} meʼyor)" for n, r in parts[:-1])
-    lavozim = (lavozim + ", " if lavozim else "") + parts[-1][0]
-    stavka = parts[-1][1]
+    parts = user.position_parts()
+    if parts:
+        pos, rate, _ = parts[min(post, len(parts) - 1)]
+        lavozim = typo(names.get(pos, pos)).lower() + (" — ichki oʻrindoshlik" if post > 0 else "")
+        stavka = _f(rate) or "1"
+    else:
+        lavozim, stavka = "lavozim koʻrsatilmagan", _f(user.rate) or "1"
     _replace_tokens(doc, {
         "TASHKILOT": (settings.ORG_NAME or DEFAULT_ORG).upper(),
         "KAFEDRA": kafedra.upper(),
@@ -260,8 +272,19 @@ def build(user, year, with_actual=True):
     return buf
 
 
-def filename(user, year, with_actual=True):
+def filename(user, year, with_actual=True, post=0):
     initial = (user.first_name[:1] + ".") if user.first_name else ""
     name = re.sub(r"[^\w.-]", "", f"{initial}{user.last_name or user.username}")
     kind = "hisobot" if with_actual else "reja"
-    return f"Shaxsiy_ish_{kind}_{year.start_date.year}-{year.end_date.year}_{name}.docx"
+    suffix = "_orindoshlik" if post > 0 else ""
+    return f"Shaxsiy_ish_{kind}_{year.start_date.year}-{year.end_date.year}_{name}{suffix}.docx"
+
+
+def posts_of(user):
+    """[(tartib raqami, sarlavha)] — yuklab olish menyusi uchun."""
+    from accounts.models import Position
+    names = dict(Position.choices)
+    out = []
+    for i, (p, r, _) in enumerate(user.position_parts()):
+        out.append((i, f"{'Asosiy' if i == 0 else 'Oʻrindoshlik'}: {names.get(p, p)} ({_f(r)})"))
+    return out or [(0, "Asosiy")]

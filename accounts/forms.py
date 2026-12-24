@@ -233,21 +233,32 @@ class LoginForm(AuthenticationForm):
 # --------------------------------------------------------------------------- qo'shimcha lavozim (o'rindoshlik)
 
 class ExtraPositionForm(BootstrapMixin, forms.ModelForm):
+    """Ichki o'rindoshlik: faqat stavka kiritiladi, lavozim asosiydan bir pog'ona past (avtomatik)."""
+
     class Meta:
         from .models import ExtraPosition
         model = ExtraPosition
-        fields = ["position", "rate", "kind"]
-        widgets = {"rate": forms.NumberInput(attrs={"step": "0.25", "min": "0.25", "max": "1"})}
+        fields = ["rate"]
+        labels = {"rate": "O'rindoshlik stavkasi"}
 
     def __init__(self, *args, **kwargs):
+        from django.conf import settings
         super().__init__(*args, **kwargs)
-        self.fields["position"].choices = [("", "Tanlang")] + [c for c in self.fields["position"].choices if c[0]]
+        mx = settings.MAX_EXTRA_RATE
+        self.fields["rate"].widget = forms.NumberInput(attrs={"step": "0.25", "min": "0.25", "max": str(mx),
+                                                              "placeholder": "masalan 0,5"})
+        if not self.instance.pk:
+            self.initial["rate"] = None
         self._apply_bootstrap()
 
     def clean_rate(self):
+        from decimal import Decimal
+
+        from django.conf import settings
         rate = self.cleaned_data["rate"]
-        if rate is None or rate <= 0 or rate > 1:
-            raise forms.ValidationError("Qo'shimcha stavka 0 dan katta va 1 dan oshmasligi kerak.")
+        mx = Decimal(str(settings.MAX_EXTRA_RATE))
+        if rate is None or rate <= 0 or rate > mx:
+            raise forms.ValidationError(f"O'rindoshlik stavkasi 0 dan katta va {mx.normalize():f} dan oshmasligi kerak.")
         return rate
 
 
@@ -255,8 +266,19 @@ def extra_position_formset():
     from django.forms import inlineformset_factory
 
     from .models import ExtraPosition
-    return inlineformset_factory(User, ExtraPosition, form=ExtraPositionForm, extra=1, max_num=2,
+    return inlineformset_factory(User, ExtraPosition, form=ExtraPositionForm, extra=1, max_num=1,
                                  can_delete=True)
+
+
+def extra_rank_error(form, formset):
+    """O'rindoshlik bor, lekin asosiy lavozimdan past pog'ona yo'q (stajor) yoki lavozim tanlanmagan."""
+    from .models import lower_rank
+    has = any(f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("rate")
+              for f in formset.forms)
+    if has and not lower_rank(form.cleaned_data.get("position")):
+        return ("O'rindoshlik lavozimi asosiydan bir pog'ona past bo'ladi — asosiy lavozimni tanlang "
+                "(stajor-o'qituvchi uchun o'rindoshlik yo'q).")
+    return None
 
 
 def check_total_rate(form, formset):
@@ -266,7 +288,7 @@ def check_total_rate(form, formset):
     from django.conf import settings
     total = form.cleaned_data.get("rate") or Decimal(0)
     for f in formset.forms:
-        if f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("position"):
+        if f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("rate"):
             total += f.cleaned_data.get("rate") or 0
     limit = Decimal(str(settings.MAX_TOTAL_RATE))
     if total > limit:

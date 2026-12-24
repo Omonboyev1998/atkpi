@@ -78,7 +78,8 @@ def user_list(request):
 def _user_form(request, obj=None):
     from django.db import transaction
 
-    from .forms import check_total_rate, extra_position_formset
+    from .forms import check_total_rate, extra_position_formset, extra_rank_error
+    from .models import ExtraPosition, lower_rank
 
     post = request.POST if request.method == "POST" else None
     form = UserAdminForm(post, instance=obj)
@@ -86,22 +87,29 @@ def _user_form(request, obj=None):
     with_extras = post is None or "x-TOTAL_FORMS" in post
     extras = extra_position_formset()(post if with_extras else None, instance=obj or User(), prefix="x")
     if post is not None and form.is_valid() and (not with_extras or extras.is_valid()):
-        err = check_total_rate(form, extras) if with_extras else None
+        err = (extra_rank_error(form, extras) or check_total_rate(form, extras)) if with_extras else None
         if obj and obj == request.user and (form.cleaned_data["role"] != Role.ADMIN or not form.cleaned_data["is_active"]):
             form.add_error(None, "O'zingizning administrator rolingizni olib tashlay yoki hisobingizni o'chira olmaysiz.")
         elif err:
-            form.add_error("rate", err)
+            form.add_error("rate" if "stavka" in err.lower() else "position", err)
         else:
             with transaction.atomic():
                 user = form.save()
                 if with_extras:
                     extras.instance = user
-                    extras.save()
+                    for obj in extras.save(commit=False):
+                        obj.position = lower_rank(user.position)
+                        obj.kind = ExtraPosition.Kind.INTERNAL
+                        obj.save()
+                    for obj in extras.deleted_objects:
+                        obj.delete()
             messages.success(request, f"{user.full_name} qo'shildi." if obj is None else "Foydalanuvchi ma'lumotlari saqlandi.")
             return redirect("user_list")
     return render(request, "accounts/user_form.html", {
         "form": form, "extras": extras, "title": obj.full_name if obj else "Yangi foydalanuvchi", "obj": obj,
-        "max_rate": settings.MAX_TOTAL_RATE})
+        "max_rate": settings.MAX_TOTAL_RATE, "max_extra": settings.MAX_EXTRA_RATE,
+        "extra_position_name": dict(__import__("accounts.models", fromlist=["Position"]).Position.choices).get(
+            lower_rank(obj.position) if obj else None, "")})
 
 
 @role_required()

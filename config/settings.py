@@ -125,6 +125,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 
 LOGIN_URL = "login"
 # O'qituvchilar o'zi ro'yxatdan o'tishi (administrator tasdiqlaydi). O'chirish: ALLOW_REGISTRATION=0
+MAX_EXTRA_RATE = float(os.environ.get("MAX_EXTRA_RATE", "0.5"))  # ichki o'rindoshlik stavkasi chegarasi
 MAX_TOTAL_RATE = float(os.environ.get("MAX_TOTAL_RATE", "1.5"))  # asosiy + o'rindoshlik stavkalari yig'indisi
 ALLOW_REGISTRATION = os.environ.get("ALLOW_REGISTRATION", "1").lower() not in ("0", "false", "no")
 LOGIN_REDIRECT_URL = "dashboard"

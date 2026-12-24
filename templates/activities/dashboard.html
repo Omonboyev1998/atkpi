@@ -52,6 +52,8 @@
 </a>
 {% endwith %}{% endif %}
 
+{% if post_summary %}{% include "includes/post_summary.html" with posts=post_summary %}{% endif %}
+
 {% if debts %}
 <div id="qolgan-ishlar" class="card mb-6 {% if debts.late_count %}border-error/40 border{% endif %}">
   <div class="card-header flex flex-wrap items-start gap-3">
@@ -161,8 +163,12 @@
       <div class="dropdown relative ms-auto inline-flex [--placement:bottom-end]">
         <button id="shir-dd" type="button" class="dropdown-toggle btn btn-soft btn-info btn-sm" aria-haspopup="menu" aria-expanded="false"><span class="icon-[tabler--file-type-docx] size-4"></span>Shaxsiy ish reja<span class="icon-[tabler--chevron-down] size-3.5"></span></button>
         <ul class="dropdown-menu dropdown-open:opacity-100 hidden min-w-64" role="menu" aria-labelledby="shir-dd">
-          <li><a class="dropdown-item" href="{% url 'shir_my' %}"><span class="icon-[tabler--clipboard-list] size-4"></span>Reja (yil boshi uchun)</a></li>
-          <li><a class="dropdown-item" href="{% url 'shir_my' %}?tur=hisobot"><span class="icon-[tabler--clipboard-check] size-4"></span>Hisobot (bajarilishi bilan)</a></li>
+          {% for i, label in shir_posts %}
+          {% if shir_posts|length > 1 %}<li class="dropdown-title normal-case">{{ label }}</li>{% endif %}
+          <li><a class="dropdown-item" href="{% url 'shir_my' %}?post={{ i }}"><span class="icon-[tabler--clipboard-list] size-4"></span>Reja (yil boshi uchun)</a></li>
+          <li><a class="dropdown-item" href="{% url 'shir_my' %}?post={{ i }}&tur=hisobot"><span class="icon-[tabler--clipboard-check] size-4"></span>Hisobot (bajarilishi bilan)</a></li>
+          {% endfor %}
+          <li><hr class="border-base-content/10 my-1"></li>
           <li><a class="dropdown-item" href="{% url 'teacher_zip' request.user.pk %}"><span class="icon-[tabler--file-zip] size-4"></span>Hisobot + asoslar (ZIP)</a></li>
         </ul>
       </div>
