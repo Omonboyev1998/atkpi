@@ -45,7 +45,7 @@
         <div class="flex items-center gap-3">{% include "includes/avatar.html" with person=r.user size="size-9" text="text-sm" %}
           <div class="min-w-0">{% if request.user.can_review %}<a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.full_name }}</a>{% else %}<span class="font-medium">{{ r.user.full_name }}</span>{% endif %}
             {% if r.user.pk == request.user.pk %}<span class="badge badge-primary badge-xs ms-1">siz</span>{% endif %}
-            <div class="text-base-content/50 text-xs">{{ r.user.get_position_display }}{% if r.user.rate != 1 %} · {{ r.user.rate|num }} stavka{% endif %}</div></div></div>
+            <div class="text-base-content/50 text-xs">{{ r.user.position_label }}{% if r.user.total_rate != 1 %} · jami {{ r.user.total_rate|num }} stavka{% endif %}</div></div></div>
       </td>
       <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar progress-{{ r.overall|pct_color }}" style="width: {{ r.overall|default:0 }}%"></div></div><span class="w-11 text-end tabular-nums">{% if r.overall is not None %}{{ r.overall }}%{% else %}—{% endif %}</span></div></td>
       <td><div class="flex items-center gap-3"><div class="progress h-2 grow"><div class="progress-bar progress-primary" style="width: {{ r.kpi_pct|default:0 }}%"></div></div>

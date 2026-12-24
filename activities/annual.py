@@ -181,7 +181,7 @@ def kafedra_zip(request):
             c.font = Font(bold=True)
         for r in rows:
             u = r["user"]
-            ws.append([r["rank"], u.full_name, u.get_position_display(), float(u.rate), r["overall"],
+            ws.append([r["rank"], u.full_name, u.position_label, float(u.total_rate), r["overall"],
                        float(r["score"]), float(r["max"]), r["kpi_pct"], r["approved"]])
         for col, w in enumerate([7, 36, 22, 8, 12, 10, 12, 8, 12], start=1):
             ws.column_dimensions[get_column_letter(col)].width = w

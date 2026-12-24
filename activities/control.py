@@ -199,3 +199,50 @@ def documents_control(request):
                      "expired": expired, "expiring": expiring, "problems": problems})
     rows.sort(key=lambda r: (-r["problems"], r["user"].last_name))
     return render(request, "activities/documents_control.html", {"rows": rows, "period": period})
+
+
+# --------------------------------------------------------------------------- o'qituvchining qolgan ishlari
+
+def _human_left(days):
+    if days < 0:
+        return "o'quv yili tugagan"
+    months, rest = divmod(days, 30)
+    if months and rest:
+        return f"{months} oy {rest} kun"
+    return f"{months} oy" if months else f"{rest} kun"
+
+
+def debts(user, year, on=None):
+    """O'qituvchi rejasidan qolgan ishlar: nima, qancha, qancha vaqt qoldi va qaysilari kechikmoqda.
+
+    «Kechikmoqda» — bugungi kutilgan bajarilish (nazorat nuqtalari bo'yicha) miqdoridan kam bajarilgan."""
+    from decimal import Decimal
+
+    from .services import fmt_num, user_progress
+
+    if not year or not user.is_teacher:
+        return None
+    on = on or date.today()
+    expected = expected_percent(year, on) or 0
+    progress = user_progress(user, year)
+    items = []
+    for r in progress["rows"]:
+        if not r.plan or r.done >= r.plan:
+            continue
+        from decimal import ROUND_HALF_UP
+        # bugungacha kutilgan miqdor, butun songa yaxlitlangan (0,76 → 1; 0,4 → 0 — hali kechikmagan)
+        need_now = min(r.plan, (r.plan * Decimal(expected) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        items.append({
+            "category": r.category, "plan": r.plan, "done": r.done, "pending": r.pending,
+            "left": r.plan - r.done, "left_text": fmt_num(r.plan - r.done),
+            "late": need_now > 0 and r.done < need_now, "need_now": fmt_num(need_now),
+        })
+    items.sort(key=lambda x: (not x["late"], -x["left"], x["category"].order))
+    days_left = (year.end_date - on).days
+    next_cp = year.checkpoints.filter(date__gte=on).order_by("date").first()
+    return {
+        "items": items, "late_count": sum(1 for i in items if i["late"]), "count": len(items),
+        "days_left": days_left, "left_text": _human_left(days_left), "end_date": year.end_date,
+        "expected": expected, "overall": progress["overall"] or 0, "next_checkpoint": next_cp,
+        "status": lag_status(progress["overall"] or 0, expected)[0],
+    }

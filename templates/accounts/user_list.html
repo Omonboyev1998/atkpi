@@ -62,7 +62,7 @@
       <td><div class="flex items-center gap-3">{% include "includes/avatar.html" with person=u size="size-9" text="text-sm" %}<span class="font-medium">{{ u.full_name }}</span></div></td>
       <td><code class="text-sm">{{ u.username }}</code></td>
       <td><span class="badge badge-soft badge-sm {% if u.role == 'admin' %}badge-error{% elif u.role == 'mudir' %}badge-primary{% else %}badge-secondary{% endif %}">{{ u.get_role_display }}</span></td>
-      <td class="text-sm">{{ u.get_position_display|default:"—" }}</td>
+      <td class="text-sm">{{ u.position_label|default:"—" }}</td>
       <td>{% if u.approval == 'rejected' %}<span class="inline-flex items-center gap-2 text-sm" title="{{ u.rejection_reason }}"><span class="status status-error"></span>rad etilgan</span>{% elif u.is_active %}<span class="inline-flex items-center gap-2 text-sm"><span class="status status-success"></span>faol</span>{% else %}<span class="inline-flex items-center gap-2 text-sm"><span class="status"></span>o'chirilgan</span>{% endif %}</td>
       <td class="text-end whitespace-nowrap">
         <a class="btn btn-text btn-circle btn-sm" href="{% url 'user_edit' u.pk %}" title="Tahrirlash" aria-label="Tahrirlash"><span class="icon-[tabler--pencil] size-4"></span></a>

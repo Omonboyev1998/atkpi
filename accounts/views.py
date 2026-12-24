@@ -18,7 +18,6 @@ def profile(request):
 
 PROFILE_SECTIONS = [
     ("Asosiy ma'lumotlar", ["last_name", "first_name", "middle_name", "gender", "birth_date", "phone", "email", "photo"]),
-    ("Ma'lumoti", ["education_institution", "graduation_year", "specialty"]),
     ("Ilmiy daraja va unvon", ["academic_degree", "academic_title", "science_field"]),
     ("Ilmiy profillar", ["orcid", "scopus_id", "google_scholar", "h_index", "scopus_citations", "bio"]),
 ]
@@ -76,28 +75,43 @@ def user_list(request):
         "rejected_count": User.objects.filter(approval=Approval.REJECTED).count()})
 
 
+def _user_form(request, obj=None):
+    from django.db import transaction
+
+    from .forms import check_total_rate, extra_position_formset
+
+    post = request.POST if request.method == "POST" else None
+    form = UserAdminForm(post, instance=obj)
+    # qo'shimcha lavozim bloki yuborilmagan bo'lsa (eski so'rovlar) — ularga tegilmaydi
+    with_extras = post is None or "x-TOTAL_FORMS" in post
+    extras = extra_position_formset()(post if with_extras else None, instance=obj or User(), prefix="x")
+    if post is not None and form.is_valid() and (not with_extras or extras.is_valid()):
+        err = check_total_rate(form, extras) if with_extras else None
+        if obj and obj == request.user and (form.cleaned_data["role"] != Role.ADMIN or not form.cleaned_data["is_active"]):
+            form.add_error(None, "O'zingizning administrator rolingizni olib tashlay yoki hisobingizni o'chira olmaysiz.")
+        elif err:
+            form.add_error("rate", err)
+        else:
+            with transaction.atomic():
+                user = form.save()
+                if with_extras:
+                    extras.instance = user
+                    extras.save()
+            messages.success(request, f"{user.full_name} qo'shildi." if obj is None else "Foydalanuvchi ma'lumotlari saqlandi.")
+            return redirect("user_list")
+    return render(request, "accounts/user_form.html", {
+        "form": form, "extras": extras, "title": obj.full_name if obj else "Yangi foydalanuvchi", "obj": obj,
+        "max_rate": settings.MAX_TOTAL_RATE})
+
+
 @role_required()
 def user_create(request):
-    form = UserAdminForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.save()
-        messages.success(request, f"{user.full_name} qo'shildi.")
-        return redirect("user_list")
-    return render(request, "accounts/user_form.html", {"form": form, "title": "Yangi foydalanuvchi"})
+    return _user_form(request)
 
 
 @role_required()
 def user_edit(request, pk):
-    obj = get_object_or_404(User, pk=pk)
-    form = UserAdminForm(request.POST or None, instance=obj)
-    if request.method == "POST" and form.is_valid():
-        if obj == request.user and (form.cleaned_data["role"] != Role.ADMIN or not form.cleaned_data["is_active"]):
-            form.add_error(None, "O'zingizning administrator rolingizni olib tashlay yoki hisobingizni o'chira olmaysiz.")
-        else:
-            form.save()
-            messages.success(request, "Foydalanuvchi ma'lumotlari saqlandi.")
-            return redirect("user_list")
-    return render(request, "accounts/user_form.html", {"form": form, "title": obj.full_name, "obj": obj})
+    return _user_form(request, get_object_or_404(User, pk=pk))
 
 
 @role_required()

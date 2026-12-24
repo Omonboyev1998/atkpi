@@ -74,6 +74,7 @@ class EducationForm(PersonalDocFormMixin, forms.ModelForm):
         model = EducationRecord
         fields = ["level", "institution", "specialty", "date", "doc_number", "file"]
         widgets = {"date": DATE}
+        help_texts = {"level": "Bakalavr va magistr — ikki alohida yozuv; 5 yillik oliy ma'lumot — «Mutaxassis»."}
 
 
 class TitleForm(PersonalDocFormMixin, forms.ModelForm):
@@ -118,6 +119,9 @@ DOC_KINDS = {
     "talim": {
         "model": EducationRecord, "form": EducationForm, "related": "education_records",
         "title": "Ma'lumoti va ilmiy darajalari", "add": "Diplom qo'shish", "icon": "icon-[tabler--school]",
+        "hint": "Har bir diplom alohida yoziladi: bakalavr va magistraturani tamomlaganlar ikkalasini ham kiritadi. "
+                "5 yillik oliy ma'lumot (2000-yillargacha) — bitta «Mutaxassis (5 yillik)» yozuvi. PhD va DSc ham "
+                "alohida. Hisobotlarda har biri o'z bandida chiqadi.",
         "columns": [
             ("Daraja", lambda o: o.get_level_display()),
             ("Qayerda", lambda o: o.institution),

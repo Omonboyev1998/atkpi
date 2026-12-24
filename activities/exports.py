@@ -71,7 +71,7 @@ def kafedra_xlsx(year, cats, results):
     row = h2 + 1
     for n, res in enumerate(results, start=1):
         u = res["user"]
-        vals = [n, u.full_name, u.get_position_display(), res["overall"]]
+        vals = [n, u.full_name, u.position_label, res["overall"]]
         for i, v in enumerate(vals, start=1):
             ws.cell(row, i, v)
         col = len(fixed) + 1
@@ -107,7 +107,7 @@ def teacher_xlsx(teacher, year, progress, activities):
     ws = wb.active
     ws.title = "Reja"
     ws.cell(1, 1, teacher.full_name).font = Font(bold=True, size=13)
-    ws.cell(2, 1, f"{teacher.get_position_display()} · {year or ''} o'quv yili · "
+    ws.cell(2, 1, f"{teacher.position_label} · {year or ''} o'quv yili · "
                   f"umumiy bajarilish: {progress['overall'] if progress['overall'] is not None else '—'}%")
     heads = ["Yo'nalish", "Faoliyat turi", "Birlik", "Reja", "Bajarildi", "%", "Kutilmoqda"]
     for i, h in enumerate(heads, start=1):
@@ -147,3 +147,70 @@ def teacher_xlsx(teacher, year, progress, activities):
         ws2.column_dimensions[letter].width = w
     safe = "".join(ch for ch in (teacher.last_name or teacher.username) if ch.isalnum()) or "oqituvchi"
     return _response(wb, f"{safe}_{year or ''}_reja.xlsx")
+
+
+def staff_xlsx(users):
+    """Kafedra tarkibi: har bir ta'lim bosqichi alohida bandda (bakalavr, magistr, 5 yillik mutaxassis, PhD, DSc)."""
+    from accounts.models import EducationRecord
+
+    levels = list(EducationRecord.Level.choices)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Kafedra tarkibi"
+    base = ["№", "F.I.Sh.", "Tug'ilgan sana", "Lavozimi", "Jami stavka", "Ish staji (yil)", "Ilmiy darajasi",
+            "Ilmiy unvoni"]
+    tail = ["Oxirgi malaka oshirish", "Til sertifikatlari", "Telefon"]
+    sub = ["OTM / kengash", "Yili", "Mutaxassislik"]
+    ws.cell(1, 1, "Kafedra professor-o'qituvchilari tarkibi").font = Font(bold=True, size=13)
+    ws.cell(2, 1, f"Tuzilgan: {timezone.localdate():%d.%m.%Y}").font = Font(italic=True, color="666666")
+    r1, r2 = 4, 5
+    col = 1
+    for h in base:
+        ws.cell(r1, col, h)
+        ws.merge_cells(start_row=r1, start_column=col, end_row=r2, end_column=col)
+        col += 1
+    for _, label in levels:
+        ws.cell(r1, col, label)
+        ws.merge_cells(start_row=r1, start_column=col, end_row=r1, end_column=col + 2)
+        for i, h in enumerate(sub):
+            ws.cell(r2, col + i, h)
+        col += 3
+    for h in tail:
+        ws.cell(r1, col, h)
+        ws.merge_cells(start_row=r1, start_column=col, end_row=r2, end_column=col)
+        col += 1
+    last_col = col - 1
+    for row in ws.iter_rows(min_row=r1, max_row=r2, max_col=last_col):
+        for c in row:
+            c.font = Font(bold=True)
+            c.fill = HEAD_FILL
+            c.alignment = WRAP
+            c.border = BORDER
+
+    row_i = r2 + 1
+    for n, u in enumerate(users, start=1):
+        edu = {code: [] for code, _ in levels}
+        for e in u.education_records.all():
+            edu[e.level].append(e)
+        vals = [n, u.full_name, u.birth_date, u.position_label or "", _num(u.total_rate), u.pedagogical_experience,
+                u.get_academic_degree_display(), u.get_academic_title_display()]
+        for code, _ in levels:
+            items = edu[code]
+            vals += ["; ".join(e.institution for e in items) or None,
+                     "; ".join(str(e.date.year) for e in items) or None,
+                     "; ".join(e.specialty for e in items if e.specialty) or None]
+        course = max(u.qualification_courses.all(), key=lambda c: c.end_date, default=None)
+        vals.append(f"{course.end_date:%Y}, {course.organization}" if course else None)
+        vals.append("; ".join(f"{c.get_language_display()} {c.level}" for c in u.language_certificates.all()) or None)
+        vals.append(u.phone or None)
+        for ci, v in enumerate(vals, start=1):
+            c = ws.cell(row_i, ci, v)
+            c.border = BORDER
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.cell(row_i, 3).number_format = "DD.MM.YYYY"
+        row_i += 1
+    widths = [5, 32, 12, 26, 8, 8, 16, 14] + [30, 7, 26] * len(levels) + [30, 26, 16]
+    for i, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.freeze_panes = ws.cell(r2 + 1, 3)
+    return _response(wb, f"kafedra_tarkibi_{timezone.localdate():%Y%m%d}.xlsx")

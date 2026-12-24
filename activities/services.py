@@ -48,7 +48,7 @@ class Row:
     percent: int | None
     plan_display: str = ""
     plan_title: str = ""
-    plan_source: str = ""  # "norm" | "rate" | "individual" | ""
+    plan_source: str = ""  # "norm" | "rate" | "multi" | "individual" | ""
     individual: IndividualNorm | None = None
 
 
@@ -63,6 +63,37 @@ class GroupBlock:
 def _avg(values):
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values)) if values else None
+
+
+def _rate_txt(r):
+    return fmt_num(r).replace(".", ",")
+
+
+def resolve_plan_parts(parts, individual):
+    """Bir nechta lavozim (asosiy + o'rindoshlik) uchun reja.
+
+    parts — [(norm, stavka, lavozim nomi)]. Reja = Σ norma × stavka, oxirida bir marta yaxlitlanadi."""
+    if individual is not None or len(parts) <= 1:
+        norm, rate = (parts[0][0], parts[0][1]) if parts else (None, ONE)
+        return resolve_plan(norm, rate, individual)
+    terms = [(n, r, label) for n, r, label in parts if n is not None]
+    if not terms:
+        return None, "", "", ""
+    total = sum((n.value * r for n, r, _ in terms if n.value and n.value > 0), Decimal(0))
+    if total <= 0:
+        return None, "0", "Bu lavozimlar uchun reja yo'q", "multi"
+    plan = max(total.quantize(ONE, rounding=ROUND_HALF_UP), ONE)
+    title = " + ".join(f"{label}: {fmt_num(n.value or 0)} × {_rate_txt(r)}" for n, r, label in terms)
+    title += f" = {_rate_txt(total)}" + (f" → {fmt_num(plan)}" if plan != total else "")
+    return plan, fmt_num(plan), title, "multi"
+
+
+def plan_parts_for(user, norms_by_position):
+    """Foydalanuvchi lavozimlari uchun [(norms_dict, stavka, nomi)]."""
+    from accounts.models import Position
+
+    names = dict(Position.choices)
+    return [(norms_by_position.get(pos, {}), rate, names.get(pos, pos)) for pos, rate, _ in user.position_parts()]
 
 
 def resolve_plan(norm, rate, individual):
@@ -83,13 +114,15 @@ def resolve_plan(norm, rate, individual):
     return plan, norm.display, norm.text, "norm"
 
 
-def _build_rows(categories, norms, done, pending, rate=ONE, overrides=None):
+def _build_rows(categories, parts, done, pending, overrides=None):
+    """parts — [(norms_dict, stavka, lavozim nomi)]; bo'sh bo'lsa reja yo'q."""
     overrides = overrides or {}
     rows = []
     for cat in categories:
-        norm = norms.get(cat.id)
+        cat_parts = [(norms.get(cat.id), rate, label) for norms, rate, label in parts]
+        norm = cat_parts[0][0] if cat_parts else None
         ind = overrides.get(cat.id)
-        plan, display, title, source = resolve_plan(norm, rate, ind)
+        plan, display, title, source = resolve_plan_parts(cat_parts, ind)
         d = done.get(cat.id) or Decimal(0)
         pct = min(100, int(round(d / plan * 100))) if plan else None
         rows.append(Row(cat, norm, plan, d, pending.get(cat.id, 0), pct, display, title, source, ind))
@@ -147,17 +180,18 @@ def activities_for(user, year=None):
 def user_progress(user, year: AcademicYear | None):
     cats = active_categories()
     if not year:
-        return _summary(_build_rows(cats, {}, {}, {}))
-    norms = {}
-    if user.position:
-        norms = {n.category_id: n for n in PlanNorm.objects.filter(year=year, position=user.position)}
+        return _summary(_build_rows(cats, [], {}, {}))
+    positions = {p for p, _, _ in user.position_parts()}
+    by_pos = defaultdict(dict)
+    for n in PlanNorm.objects.filter(year=year, position__in=positions):
+        by_pos[n.position][n.category_id] = n
     overrides = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=user)}
     done, pending = _aggregate(year, [user])
-    return _summary(_build_rows(cats, norms, done[user.id], pending[user.id], user.rate, overrides))
+    return _summary(_build_rows(cats, plan_parts_for(user, by_pos), done[user.id], pending[user.id], overrides))
 
 
 def teachers_queryset():
-    return User.objects.filter(is_active=True, role__in=[Role.MUDIR, Role.PO])
+    return User.objects.filter(is_active=True, role__in=[Role.MUDIR, Role.PO]).prefetch_related("extra_positions")
 
 
 def kafedra_progress(year, users=None):
@@ -175,7 +209,7 @@ def kafedra_progress(year, users=None):
         done, pending = _aggregate(year, users)
     results = []
     for u in users:
-        rows = _build_rows(cats, norms.get(u.position, {}), done[u.id], pending[u.id], u.rate, overrides[u.id])
+        rows = _build_rows(cats, plan_parts_for(u, norms), done[u.id], pending[u.id], overrides[u.id])
         s = _summary(rows)
         s["user"] = u
         s["approved"] = sum(1 for r in rows if r.done)

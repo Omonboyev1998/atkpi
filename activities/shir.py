@@ -174,14 +174,23 @@ def build(user, year, with_actual=True):
     if not kafedra or kafedra.lower() == "kafedra":
         kafedra = DEFAULT_KAFEDRA
     fio = " ".join(x for x in [user.last_name, user.first_name, user.middle_name] if x) or user.username
+    # «dotsent (1 meʼyor)» yoki «dotsent (1 meʼyor), katta oʻqituvchi (0,5 meʼyor)» — oxirgi stavka shablonda
+    from accounts.models import Position
+    names = dict(Position.choices)
+    parts = [(typo(names.get(p, p)).lower(), _f(r)) for p, r, _ in user.position_parts()]
+    if not parts:
+        parts = [("lavozim ko'rsatilmagan", _f(user.rate) or "1")]
+    lavozim = ", ".join(f"{n} ({r} meʼyor)" for n, r in parts[:-1])
+    lavozim = (lavozim + ", " if lavozim else "") + parts[-1][0]
+    stavka = parts[-1][1]
     _replace_tokens(doc, {
         "TASHKILOT": (settings.ORG_NAME or DEFAULT_ORG).upper(),
         "KAFEDRA": kafedra.upper(),
         "YIL": f"{y1}-{y2}",
         "Y1": str(y1),
         "FISH": typo(fio).upper(),
-        "LAVOZIM": (user.get_position_display() or "lavozim ko'rsatilmagan").lower(),
-        "STAVKA": _f(user.rate) if user.rate else "1",
+        "LAVOZIM": lavozim,
+        "STAVKA": stavka,
     })
 
     tables = doc.tables

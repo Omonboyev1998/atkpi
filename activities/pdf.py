@@ -134,7 +134,7 @@ def teacher_pdf(teacher, year, progress, activities):
                                    teacher.get_academic_title_display() if teacher.academic_title else ""] if x)
     info = [
         ["F.I.Sh.:", _esc(teacher.full_name), "Umumiy bajarilish:", _pct(progress["overall"])],
-        ["Lavozimi:", teacher.get_position_display() or "—", "Stavka:", fmt_num(teacher.rate)],
+        ["Lavozimi:", teacher.position_label or "—", "Stavka:", fmt_num(teacher.total_rate)],
         ["Ilmiy daraja / unvon:", _esc(degree or "—"), "O'quv yili:", str(year or "—")],
     ]
     info = [[Paragraph(a, st["cellb"]), Paragraph(b, st["cell"]), Paragraph(c, st["cellb"]), Paragraph(d, st["cell"])]
@@ -193,7 +193,7 @@ def kafedra_pdf(year, cats, results):
     for i, r in enumerate(results, start=1):
         u = r["user"]
         by_code = {g.code: g.percent for g in r["groups"]}
-        data.append([str(i), Paragraph(_esc(u.full_name), st["cell"]), Paragraph(u.get_position_display() or "—", st["cell"]),
+        data.append([str(i), Paragraph(_esc(u.full_name), st["cell"]), Paragraph(u.position_label or "—", st["cell"]),
                      fmt_num(u.rate), *[_pct(by_code.get(code)) for code, _ in Group.choices],
                      _pct(r["overall"]), str(r["approved"])])
         if r["overall"] is not None:
@@ -292,7 +292,7 @@ def periodic_pdf(rep):
         u = r["user"]
         own = activities_for(u, year).filter(status=Status.APPROVED, date__gte=a, date__lte=b)
         counts = dict(own.values_list("category__group").annotate(c=Count("id", distinct=True)))
-        data.append([str(i), Paragraph(_esc(u.full_name), st["cell"]), Paragraph(u.get_position_display() or "—", st["cell"]),
+        data.append([str(i), Paragraph(_esc(u.full_name), st["cell"]), Paragraph(u.position_label or "—", st["cell"]),
                      *[str(counts.get(code, 0)) for code, _ in Group.choices],
                      fmt_num(scores.get(u.pk, 0)) or "0", _pct(r["overall"]), status_label[r["status"]]])
     story.append(_table(data, [9 * mm, 58 * mm, 30 * mm, 24 * mm, 20 * mm, 30 * mm, 26 * mm, 22 * mm, 24 * mm],

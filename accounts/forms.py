@@ -48,7 +48,6 @@ class ProfileForm(BootstrapMixin, forms.ModelForm):
         model = User
         fields = [
             "last_name", "first_name", "middle_name", "gender", "birth_date", "phone", "email", "photo",
-            "education_institution", "graduation_year", "specialty",
             "academic_degree", "academic_title", "science_field",
             "orcid", "scopus_id", "google_scholar", "h_index", "scopus_citations", "bio",
         ]
@@ -229,3 +228,47 @@ class LoginForm(AuthenticationForm):
                     reason = f" Sabab: {user.rejection_reason}" if user.rejection_reason else ""
                     raise forms.ValidationError(f"Arizangiz rad etilgan.{reason}", code="rejected")
             raise
+
+
+# --------------------------------------------------------------------------- qo'shimcha lavozim (o'rindoshlik)
+
+class ExtraPositionForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        from .models import ExtraPosition
+        model = ExtraPosition
+        fields = ["position", "rate", "kind"]
+        widgets = {"rate": forms.NumberInput(attrs={"step": "0.25", "min": "0.25", "max": "1"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["position"].choices = [("", "Tanlang")] + [c for c in self.fields["position"].choices if c[0]]
+        self._apply_bootstrap()
+
+    def clean_rate(self):
+        rate = self.cleaned_data["rate"]
+        if rate is None or rate <= 0 or rate > 1:
+            raise forms.ValidationError("Qo'shimcha stavka 0 dan katta va 1 dan oshmasligi kerak.")
+        return rate
+
+
+def extra_position_formset():
+    from django.forms import inlineformset_factory
+
+    from .models import ExtraPosition
+    return inlineformset_factory(User, ExtraPosition, form=ExtraPositionForm, extra=1, max_num=2,
+                                 can_delete=True)
+
+
+def check_total_rate(form, formset):
+    """Jami stavka chegarasi (odatda 1,5). Xato bo'lsa — matn, aks holda None."""
+    from decimal import Decimal
+
+    from django.conf import settings
+    total = form.cleaned_data.get("rate") or Decimal(0)
+    for f in formset.forms:
+        if f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("position"):
+            total += f.cleaned_data.get("rate") or 0
+    limit = Decimal(str(settings.MAX_TOTAL_RATE))
+    if total > limit:
+        return f"Jami stavka {total.normalize():f} — ruxsat etilgan chegaradan ({limit.normalize():f}) oshib ketdi."
+    return None

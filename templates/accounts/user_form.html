@@ -13,6 +13,23 @@
           {% else %}{% include "includes/field.html" with field=field %}{% endif %}
         {% endfor %}
       </div>
+      <div class="border-base-content/10 mt-6 border-t pt-5">
+        {{ extras.management_form }}
+        <h2 class="font-semibold">Qo'shimcha lavozim (o'rindoshlik)</h2>
+        <p class="text-base-content/60 mb-3 text-sm">Masalan, asosiy: dotsent 1 stavka, qo'shimcha: katta o'qituvchi 0,5 stavka. Reja ikkala lavozim normasidan stavkaga ko'ra yig'iladi. Bitta lavozimda 1,25 yoki 1,5 stavka bo'lsa — yuqoridagi «Stavka»ning o'zini o'zgartiring. Jami chegara: {{ max_rate }}.</p>
+        {% if extras.non_form_errors %}<div class="alert alert-soft alert-error mb-3">{{ extras.non_form_errors|join:" " }}</div>{% endif %}
+        <div class="space-y-3">
+        {% for f in extras %}
+          <div class="grid items-end gap-3 md:grid-cols-[1fr_7rem_12rem_auto]">
+            {% for h in f.hidden_fields %}{{ h }}{% endfor %}
+            {% include "includes/cfield.html" with field=f.position %}
+            {% include "includes/cfield.html" with field=f.rate %}
+            {% include "includes/cfield.html" with field=f.kind %}
+            {% if f.instance.pk %}<label class="flex items-center gap-2 pb-2 text-sm">{{ f.DELETE }} O'chirish</label>{% else %}<span></span>{% endif %}
+          </div>
+        {% endfor %}
+        </div>
+      </div>
       <div class="mt-6 flex gap-2">
         <button class="btn btn-primary">Saqlash</button>
         <a class="btn btn-soft btn-secondary" href="{% url 'user_list' %}">Bekor qilish</a>

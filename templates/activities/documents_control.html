@@ -12,7 +12,7 @@
   <tbody>
   {% for r in rows %}
     <tr class="row-hover">
-      <td><a class="link link-hover font-medium" href="{% url 'documents_of' r.user.pk %}">{{ r.user.short_name }}</a><div class="text-base-content/50 text-xs">{{ r.user.get_position_display }}</div></td>
+      <td><a class="link link-hover font-medium" href="{% url 'documents_of' r.user.pk %}">{{ r.user.short_name }}</a><div class="text-base-content/50 text-xs">{{ r.user.position_label }}</div></td>
       <td class="text-center">{% if r.edu %}{{ r.edu }}{% else %}<span class="badge badge-soft badge-error badge-sm">yo'q</span>{% endif %}</td>
       <td class="text-center">{% if r.has_id %}<span class="icon-[tabler--check] text-success size-5"></span>{% else %}<span class="badge badge-soft badge-warning badge-sm">yo'q</span>{% endif %}</td>
       <td class="text-center">{% if r.no_file %}<span class="badge badge-soft badge-warning badge-sm">{{ r.no_file }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>

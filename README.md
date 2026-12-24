@@ -168,3 +168,9 @@ data/              SHIR reja 2026-2027 (Excel)
 ## O'qituvchining o'zi ro'yxatdan o'tishi
 
 Kirish sahifasida «Ro'yxatdan o'tish» tugmasi bor. O'qituvchi F.I.Sh., telefon, e-pochta, login va parolni kiritadi. Hisob «tasdiq kutilmoqda» holatida yaratiladi va tizimga kira olmaydi; administratorlarga bildirishnoma boradi. Administrator «Foydalanuvchilar» sahifasida lavozim, ish staji va stavkani belgilab tasdiqlaydi yoki sabab yozib rad etadi. Lavozim, stavka va stajni o'qituvchi o'zi o'zgartira olmaydi. O'chirish uchun: `ALLOW_REGISTRATION=0`.
+
+## Qolgan ishlar, o'rindoshlik, ta'lim bandlari
+
+- **Qolgan ishlar**: bosh sahifada o'qituvchiga rejasidan nima qolgani, o'quv yili tugashiga qancha vaqt qolgani va nazorat nuqtalari bo'yicha qaysilari kechikayotgani ko'rsatiladi. Har kirishda bir marta ogohlantirish oynasi chiqadi («Yuklash» tugmalari bilan).
+- **Ikki lavozim / 1 dan ortiq stavka**: foydalanuvchi sahifasida admin asosiy lavozim va stavkani (1,25 yoki 1,5 ham bo'ladi) hamda qo'shimcha lavozimni (ichki o'rindoshlik) kiritadi. Reja = Σ lavozim normasi × stavka (bir marta yaxlitlanadi). Jami stavka chegarasi `MAX_TOTAL_RATE` (standart 1,5). Shaxsiy ish rejada: «dotsent (1 meʼyor), katta oʻqituvchi (0,5 meʼyor)».
+- **Ta'lim**: har bir diplom alohida yozuv (bakalavr, magistr, 5 yillik mutaxassis, PhD, DSc). «Kafedra tarkibi (Excel)» ularni alohida bandlarda chiqaradi.

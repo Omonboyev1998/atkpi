@@ -52,6 +52,24 @@
 </a>
 {% endwith %}{% endif %}
 
+{% if debts %}
+<div id="qolgan-ishlar" class="card mb-6 {% if debts.late_count %}border-error/40 border{% endif %}">
+  <div class="card-header flex flex-wrap items-start gap-3">
+    <span class="{% if debts.late_count %}bg-error/10 text-error{% elif debts.count %}bg-warning/10 text-warning{% else %}bg-success/10 text-success{% endif %} flex size-10 shrink-0 items-center justify-center rounded-full"><span class="{% if debts.count %}icon-[tabler--alarm]{% else %}icon-[tabler--circle-check]{% endif %} size-6"></span></span>
+    <div class="min-w-0 grow">
+      <h2 class="card-title">{% if debts.count %}Qolgan ishlarim: {{ debts.count }} ta faoliyat turi{% else %}Yillik reja to'liq bajarilgan{% endif %}</h2>
+      <p class="text-base-content/70 text-sm">
+        O'quv yili tugashiga <b>{{ debts.left_text }}</b> qoldi ({{ debts.end_date|date:"d.m.Y" }}).
+        Hozir rejaning <b>{{ debts.expected }}%</b> bajarilgan bo'lishi kerak — sizda <b class="{% if debts.status == 'behind' %}text-error{% elif debts.status == 'risk' %}text-warning{% else %}text-success{% endif %}">{{ debts.overall }}%</b>.
+        {% if debts.next_checkpoint %}Keyingi nazorat: <b>{{ debts.next_checkpoint.title }}</b> ({{ debts.next_checkpoint.date|date:"d.m.Y" }}) — {{ debts.next_checkpoint.target_percent }}%.{% endif %}
+      </p>
+    </div>
+    {% if debts.late_count %}<span class="badge badge-error shrink-0">{{ debts.late_count }} tasi kechikmoqda</span>{% endif %}
+  </div>
+  {% if debts.count %}<div class="card-body pt-0">{% include "includes/debts_list.html" with d=debts limit=8 %}</div>{% endif %}
+</div>
+{% endif %}
+
 {% if stats %}
 <div class="stats stats-border bg-base-100 max-lg:stats-vertical mb-6 w-full">
   <div class="stat"><div class="stat-figure text-primary"><span class="icon-[tabler--users] size-8"></span></div><div class="stat-title">Faol foydalanuvchi</div><div class="stat-value">{{ stats.users }}</div><div class="stat-desc">{{ stats.teachers }} ta professor-o'qituvchi</div></div>
@@ -79,7 +97,7 @@
       <thead><tr><th>O'qituvchi</th><th class="text-center">Bajarilish</th><th class="text-center">Kutilgan</th><th class="text-center">Farq</th><th class="text-center">Holat</th><th></th></tr></thead>
       <tbody>{% for r in laggards %}
         <tr class="row-hover">
-          <td><a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.short_name }}</a> <span class="text-base-content/50 text-xs">{{ r.user.get_position_display }}</span></td>
+          <td><a class="link link-hover font-medium" href="{% url 'teacher_detail' r.user.pk %}">{{ r.user.short_name }}</a> <span class="text-base-content/50 text-xs">{{ r.user.position_label }}</span></td>
           <td class="text-center tabular-nums">{{ r.overall }}%</td>
           <td class="text-center tabular-nums">{{ r.expected }}%</td>
           <td class="text-center tabular-nums {% if r.status == 'behind' %}text-error{% else %}text-warning{% endif %} font-medium">{{ r.diff }}%</td>
@@ -110,7 +128,7 @@
         {% for r in kafedra %}
           <tr class="row-hover">
             <td><a class="flex items-center gap-3" href="{% url 'teacher_detail' r.user.pk %}">{% include "includes/avatar.html" with person=r.user size="size-8" text="text-sm" %}<span class="font-medium">{{ r.user.short_name }}</span></a></td>
-            <td class="text-base-content/70 text-sm">{{ r.user.get_position_display|default:"—" }}</td>
+            <td class="text-base-content/70 text-sm">{{ r.user.position_label|default:"—" }}</td>
             <td>{% include "includes/progress_bar.html" with pct=r.overall empty="lavozim/reja yo'q" %}</td>
             <td class="text-center">{% if r.pending_total %}<span class="badge badge-soft badge-warning badge-sm">{{ r.pending_total }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
           </tr>
@@ -138,7 +156,7 @@
 <div class="grid gap-6 *:min-w-0 xl:grid-cols-12">
   <div class="card xl:col-span-8">
     <div class="card-header flex items-center gap-2">
-      <h2 class="card-title">Mening rejam{% if request.user.position %} <span class="text-base-content/60 font-normal">· {{ request.user.get_position_display }}</span>{% endif %}</h2>
+      <h2 class="card-title">Mening rejam{% if request.user.position %} <span class="text-base-content/60 font-normal">· {{ request.user.position_label }}</span>{% endif %}</h2>
       {% if progress.overall is not None %}<span class="badge badge-soft badge-{{ progress.overall|pct_color }}">{{ progress.overall }}%</span>{% endif %}
       <div class="dropdown relative ms-auto inline-flex [--placement:bottom-end]">
         <button id="shir-dd" type="button" class="dropdown-toggle btn btn-soft btn-info btn-sm" aria-haspopup="menu" aria-expanded="false"><span class="icon-[tabler--file-type-docx] size-4"></span>Shaxsiy ish reja<span class="icon-[tabler--chevron-down] size-3.5"></span></button>

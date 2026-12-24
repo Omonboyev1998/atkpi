@@ -1,0 +1,18 @@
+{# d — control.debts() natijasi; limit — nechta qator #}
+<ul class="divide-base-content/10 divide-y">
+  {% for i in d.items|slice:limit %}
+  <li class="flex items-center gap-3 py-2.5">
+    <span class="{% if i.late %}bg-error/10 text-error{% else %}bg-warning/10 text-warning{% endif %} flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums" title="{% if i.late %}Kechikmoqda{% else %}Qolgan{% endif %}">{{ i.left_text }}</span>
+    <div class="min-w-0 grow">
+      <div class="truncate font-medium" title="{{ i.category.name }}">{{ i.category.short_name }}</div>
+      <div class="text-base-content/60 text-xs">
+        {{ i.left_text }} {{ i.category.unit }} qoldi · reja {{ i.plan|floatformat:"-2" }}, bajarildi {{ i.done|floatformat:"-2" }}
+        {% if i.pending %}· <span class="text-info">{{ i.pending }} tasi tekshiruvda</span>{% endif %}
+        {% if i.late %}· <span class="text-error font-medium">kechikmoqda — hozirgacha {{ i.need_now }} bo'lishi kerak edi</span>{% endif %}
+      </div>
+    </div>
+    <a class="btn btn-sm {% if i.late %}btn-error{% else %}btn-soft btn-primary{% endif %} shrink-0" href="{% url 'activity_create' %}?category={{ i.category.pk }}"><span class="icon-[tabler--upload] size-4"></span><span class="max-sm:hidden">Yuklash</span></a>
+  </li>
+  {% endfor %}
+</ul>
+{% if d.items|length > limit %}<p class="text-base-content/60 mt-2 text-sm">Jami {{ d.items|length }} ta faoliyat turidan {{ limit }} tasi ko'rsatildi — qolganlari «Mening rejam» jadvalida.</p>{% endif %}

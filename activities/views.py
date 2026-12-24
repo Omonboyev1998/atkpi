@@ -1,5 +1,6 @@
 import mimetypes
 from pathlib import Path
+from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -49,6 +50,8 @@ def dashboard(request):
         ctx["revision_items"] = list(Activity.objects.filter(user=user, status=Status.REVISION)
                                      .select_related("category")[:10])
         if year:
+            from .control import debts
+            ctx["debts"] = debts(user, year)
             from .services import rating
             rows, _ = rating(year)
             me = next((r for r in rows if r["user"].pk == user.pk), None)
@@ -340,6 +343,14 @@ def audit_log(request):
 
 
 @role_required(Role.MUDIR)
+def staff_export(request):
+    from .exports import staff_xlsx
+    users = teachers_queryset().order_by("last_name", "first_name").prefetch_related(
+        "education_records", "qualification_courses", "language_certificates")
+    return staff_xlsx(users)
+
+
+@role_required(Role.MUDIR)
 def teacher_list(request):
     year = get_selected_year(request)
     users = teachers_queryset()
@@ -399,8 +410,11 @@ def plan_individual(request, pk):
         messages.error(request, "O'quv yili tanlanmagan.")
         return redirect("teacher_detail", pk=pk)
     cats = list(Category.objects.filter(is_active=True))
-    norms = {n.category_id: n for n in PlanNorm.objects.filter(year=year, position=teacher.position)} \
-        if teacher.position else {}
+    from .services import plan_parts_for, resolve_plan_parts
+    by_pos = defaultdict(dict)
+    for n in PlanNorm.objects.filter(year=year, position__in=[p for p, _, _ in teacher.position_parts()]):
+        by_pos[n.position][n.category_id] = n
+    parts = plan_parts_for(teacher, by_pos)
     existing = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=teacher)}
     errors = {}
     if request.method == "POST":
@@ -434,8 +448,9 @@ def plan_individual(request, pk):
         existing = {o.category_id: o for o in IndividualNorm.objects.filter(year=year, user=teacher)}
     rows = []
     for c in cats:
-        norm = norms.get(c.pk)
-        base_plan, base_display, base_title, _ = resolve_plan(norm, teacher.rate, None)
+        cat_parts = [(nd.get(c.pk), r, label) for nd, r, label in parts]
+        norm = cat_parts[0][0] if cat_parts else None
+        base_plan, base_display, base_title, _ = resolve_plan_parts(cat_parts, None)
         rows.append({"category": c, "norm": norm, "base_display": base_display, "base_title": base_title,
                      "individual": existing.get(c.pk), "error": errors.get(c.pk)})
     return render(request, "activities/plan_individual.html", {

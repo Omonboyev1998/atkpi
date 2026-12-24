@@ -979,3 +979,97 @@ class AnnualReportTests(TestCase):
         self.assertEqual(self.client.get(reverse("teacher_zip", args=[self.t.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse("kafedra_zip")).status_code, 403)
         self.assertEqual(self.client.get(reverse("shir_of", args=[self.t.pk])).status_code, 403)
+
+
+class MultiPositionAndDebtTests(TestCase):
+    """Ikki lavozim (o'rindoshlik), qolgan ishlar, kirishdagi eslatma, kafedra tarkibi."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_shir", verbosity=0)
+        cls.year = AcademicYear.objects.get()
+        cls.admin = User.objects.create_user("adm", password="x", role=Role.ADMIN)
+        cls.mudir = User.objects.create_user("mud", password="x", role=Role.MUDIR, position=Position.DOTSENT)
+        cls.t = User.objects.create_user("t", password="pw-Strong-2026", role=Role.PO, position=Position.DOTSENT,
+                                         first_name="Ali", last_name="Valiyev")
+
+    def _norm(self, code, position):
+        n = PlanNorm.objects.filter(year=self.year, position=position, category__code=code).first()
+        return n.value if n and n.value else Decimal(0)
+
+    def test_two_positions_plan(self):
+        from accounts.models import ExtraPosition
+        from .services import user_progress
+        ExtraPosition.objects.create(user=self.t, position=Position.KATTA, rate=Decimal("0.5"))
+        t = User.objects.get(pk=self.t.pk)
+        self.assertEqual(t.total_rate, Decimal("1.5"))
+        self.assertIn("+", t.position_label)
+        rows = {r.category.code: r for r in user_progress(t, self.year)["rows"]}
+        checked = 0
+        for code, r in rows.items():
+            d, k = self._norm(code, Position.DOTSENT), self._norm(code, Position.KATTA)
+            total = d + k * Decimal("0.5")
+            if total > 0 and d > 0 and k > 0 and r.plan_source != "individual":
+                from decimal import ROUND_HALF_UP
+                self.assertEqual(r.plan, max(total.quantize(Decimal(1), rounding=ROUND_HALF_UP), Decimal(1)), code)
+                checked += 1
+        self.assertGreater(checked, 0)
+        # SHIR sarlavhasida ikkala lavozim
+        from . import shir
+        import docx, io
+        d = docx.Document(io.BytesIO(shir.build(t, self.year, False).read()))
+        text = "\n".join(p.text for p in d.paragraphs)
+        self.assertIn("dotsent (1 meʼyor), katta oʻqituvchi (0,5 meʼyor)", text)
+
+    def test_admin_sets_extra_position_with_limit(self):
+        self.client.force_login(self.admin)
+        url = reverse("user_edit", args=[self.t.pk])
+        base = {"username": "t", "role": "po", "last_name": "Valiyev", "first_name": "Ali", "position": Position.DOTSENT,
+                "employment_type": "asosiy", "rate": "1", "is_active": "on",
+                "x-TOTAL_FORMS": "1", "x-INITIAL_FORMS": "0", "x-MIN_NUM_FORMS": "0", "x-MAX_NUM_FORMS": "2"}
+        from accounts.models import EmploymentType
+        base["employment_type"] = EmploymentType.MAIN
+        r = self.client.post(url, {**base, "x-0-position": Position.KATTA, "x-0-rate": "1", "x-0-kind": "ichki"})
+        self.assertEqual(r.status_code, 200)  # 1 + 1 = 2 > 1,5
+        self.assertFalse(self.t.extra_positions.exists())
+        r = self.client.post(url, {**base, "x-0-position": Position.KATTA, "x-0-rate": "0.5", "x-0-kind": "ichki"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.t.extra_positions.get().rate, Decimal("0.5"))
+        # bitta lavozimda 1,25 stavka
+        r = self.client.post(url, {**base, "rate": "1.25", "x-TOTAL_FORMS": "1", "x-INITIAL_FORMS": "1",
+                                   "x-0-id": self.t.extra_positions.get().pk, "x-0-position": Position.KATTA,
+                                   "x-0-rate": "0.25", "x-0-kind": "ichki"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(User.objects.get(pk=self.t.pk).total_rate, Decimal("1.5"))
+
+    def test_debts_and_login_reminder(self):
+        from .control import debts
+        d = debts(self.t, self.year, on=self.year.end_date)
+        self.assertTrue(d["count"] > 0)
+        self.assertEqual(d["late_count"], d["count"])     # yil oxirida hammasi kechikkan
+        d0 = debts(self.t, self.year, on=self.year.start_date)
+        self.assertEqual(d0["late_count"], 0)
+        # kirgandan keyin bir marta oyna chiqadi
+        r = self.client.post(reverse("login"), {"username": "t", "password": "pw-Strong-2026"}, follow=True)
+        self.assertContains(r, 'id="debt-modal"')
+        self.assertNotContains(self.client.get(reverse("dashboard")), 'id="debt-modal"')
+        self.assertContains(self.client.get(reverse("dashboard")), "Qolgan ishlarim")
+
+    def test_staff_export_bands(self):
+        from accounts.models import EducationRecord
+        from openpyxl import load_workbook
+        import io
+        EducationRecord.objects.create(user=self.t, level="bakalavr", institution="ADU", date=date(2010, 6, 30))
+        EducationRecord.objects.create(user=self.t, level="magistr", institution="TATU", date=date(2012, 6, 30))
+        self.client.force_login(self.mudir)
+        r = self.client.get(reverse("staff_export"))
+        ws = load_workbook(io.BytesIO(r.content)).active
+        head = [c.value for c in ws[4]]
+        self.assertIn("Bakalavr", head)
+        self.assertIn("Magistr", head)
+        self.assertIn("Mutaxassis (5 yillik oliy ma'lumot)", head)
+        row = [c.value for c in ws[6]] + [c.value for c in ws[7]]
+        self.assertIn("ADU", row)
+        self.assertIn("TATU", row)
+        self.client.force_login(self.t)
+        self.assertEqual(self.client.get(reverse("staff_export")).status_code, 403)

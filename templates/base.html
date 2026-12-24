@@ -182,5 +182,34 @@
   })();
 </script>
 {% block scripts %}{% endblock %}
+{% if debt_popup %}{% with d=debt_popup %}
+<div id="debt-modal" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="debt-title">
+  <div class="card w-full max-w-2xl shadow-2xl">
+    <div class="card-header flex items-start gap-3">
+      <span class="{% if d.late_count %}bg-error/10 text-error{% else %}bg-warning/10 text-warning{% endif %} flex size-11 shrink-0 items-center justify-center rounded-full"><span class="icon-[tabler--alarm] size-6"></span></span>
+      <div class="grow">
+        <h2 id="debt-title" class="text-lg font-semibold">{% if d.late_count %}Diqqat! {{ d.late_count }} ta ish bo'yicha rejadan orqadasiz{% else %}Rejangizda {{ d.count }} ta ish qoldi{% endif %}</h2>
+        <p class="text-base-content/70 text-sm">O'quv yili tugashiga <b>{{ d.left_text }}</b> qoldi. Bajargan bo'lsangiz — hozir yuklang, bo'lmasa vaqt ketyapti.</p>
+      </div>
+      <button type="button" class="btn btn-text btn-circle btn-sm" data-close-debt aria-label="Yopish"><span class="icon-[tabler--x] size-5"></span></button>
+    </div>
+    <div class="card-body max-h-[60vh] overflow-y-auto pt-0">{% include "includes/debts_list.html" with d=d limit=6 %}</div>
+    <div class="border-base-content/10 flex flex-wrap justify-end gap-2 border-t px-6 py-4">
+      <a class="btn btn-soft btn-secondary" href="{% url 'dashboard' %}#qolgan-ishlar" data-close-debt>Rejani ko'rish</a>
+      <button type="button" class="btn btn-primary" data-close-debt autofocus>Tushundim</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var m = document.getElementById('debt-modal');
+  function close() { m.remove(); document.removeEventListener('keydown', esc); }
+  function esc(e) { if (e.key === 'Escape') close(); }
+  m.querySelectorAll('[data-close-debt]').forEach(function (b) { b.addEventListener('click', close); });
+  m.addEventListener('click', function (e) { if (e.target === m) close(); });
+  document.addEventListener('keydown', esc);
+})();
+</script>
+{% endwith %}{% endif %}
 </body>
 </html>

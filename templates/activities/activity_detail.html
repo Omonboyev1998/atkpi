@@ -21,7 +21,7 @@
   <div class="space-y-6 xl:col-span-7">
     <div class="card"><div class="card-body">
       <dl class="dl-grid">
-        <dt>O'qituvchi</dt><dd>{% if request.user.can_review %}<a class="link link-primary" href="{% url 'teacher_detail' obj.user.pk %}">{{ obj.user.full_name }}</a>{% else %}{{ obj.user.full_name }}{% endif %} <span class="text-base-content/60 text-sm">({{ obj.user.get_position_display|default:"lavozim yo'q" }})</span></dd>
+        <dt>O'qituvchi</dt><dd>{% if request.user.can_review %}<a class="link link-primary" href="{% url 'teacher_detail' obj.user.pk %}">{{ obj.user.full_name }}</a>{% else %}{{ obj.user.full_name }}{% endif %} <span class="text-base-content/60 text-sm">({{ obj.user.position_label|default:"lavozim yo'q" }})</span></dd>
         <dt>O'quv yili</dt><dd>{{ obj.year.name }}</dd>
         <dt>Faoliyat turi</dt><dd>{{ obj.category.name }}</dd>
         <dt>Sana</dt><dd>{{ obj.date|date:"d.m.Y" }}</dd>

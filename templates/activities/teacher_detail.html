@@ -8,7 +8,7 @@
     {% include "includes/avatar.html" with person=teacher size="size-20" text="text-3xl" %}
     <div class="me-auto min-w-0">
       <h1 class="text-2xl font-semibold">{{ teacher.full_name }}</h1>
-      <p class="text-base-content/70 mt-1">{{ teacher.get_position_display|default:"Lavozim kiritilmagan" }}{% if teacher.rate != 1 %} · {{ teacher.rate|num }} stavka{% endif %}{% if teacher.academic_degree %} · {{ teacher.get_academic_degree_display }}{% endif %}{% if teacher.academic_title %} · {{ teacher.get_academic_title_display }}{% endif %}</p>
+      <p class="text-base-content/70 mt-1">{{ teacher.position_label|default:"Lavozim kiritilmagan" }}{% if teacher.total_rate != 1 %} · jami {{ teacher.total_rate|num }} stavka{% endif %}{% if teacher.academic_degree %} · {{ teacher.get_academic_degree_display }}{% endif %}{% if teacher.academic_title %} · {{ teacher.get_academic_title_display }}{% endif %}</p>
       <div class="text-base-content/60 mt-2 flex flex-wrap gap-4 text-sm">
         {% if teacher.email %}<span class="inline-flex items-center gap-1"><span class="icon-[tabler--mail] size-4"></span>{{ teacher.email }}</span>{% endif %}
         {% if teacher.phone %}<span class="inline-flex items-center gap-1"><span class="icon-[tabler--phone] size-4"></span>{{ teacher.phone }}</span>{% endif %}
@@ -72,7 +72,7 @@
   <div class="grid gap-6 lg:grid-cols-2">
     <div class="card"><div class="card-header"><h2 class="card-title">Ish joyi va ma'lumoti</h2></div><div class="card-body pt-0">
       <dl class="dl-grid">
-        <dt>Lavozimi</dt><dd>{{ teacher.get_position_display|default:"—" }}</dd>
+        <dt>Lavozimi</dt><dd>{{ teacher.position_label|default:"—" }}</dd>
         <dt>Ishlash shakli</dt><dd>{{ teacher.get_employment_type_display }} ({{ teacher.rate|num }} stavka)</dd>
         <dt>Kafedraga kirgan sana</dt><dd>{{ teacher.hire_date|date:"d.m.Y"|default:"—" }}</dd>
         <dt>Pedagogik staji</dt><dd>{% if teacher.pedagogical_experience is not None %}{{ teacher.pedagogical_experience }} yil{% else %}—{% endif %}</dd>

@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 from datetime import date
 from pathlib import Path
 
@@ -187,15 +188,43 @@ class User(AbstractUser):
     def can_review_any(self):
         return self.can_review or self.is_group_reviewer
 
+    # ---- lavozimlar (asosiy + o'rindoshlik)
+    def position_parts(self):
+        """[(lavozim, stavka, belgi)] — asosiy lavozim va qo'shimchalari (o'rindoshlik)."""
+        parts = [(self.position, self.rate, "asosiy")] if self.position else []
+        if self.pk:
+            extras = getattr(self, "_prefetched_objects_cache", {}).get("extra_positions")
+            for e in (extras if extras is not None else self.extra_positions.all()):
+                parts.append((e.position, e.rate, e.get_kind_display()))
+        return parts
+
+    @property
+    def total_rate(self):
+        from decimal import Decimal
+        return sum((r for _, r, _ in self.position_parts()), Decimal(0)) or self.rate
+
+    @property
+    def position_label(self):
+        """«Dotsent» yoki «Dotsent (1) + Katta o'qituvchi (0,5)»."""
+        parts = self.position_parts()
+        if len(parts) <= 1:
+            return self.get_position_display()
+        names = dict(Position.choices)
+
+        def num(v):
+            return f"{v.normalize():f}".replace(".", ",")
+        return " + ".join(f"{names.get(p, p)} ({num(r)})" for p, r, _ in parts)
+
     PROFILE_FIELDS = [
-        "last_name", "first_name", "middle_name", "email", "phone", "birth_date", "position",
-        "education_institution", "specialty", "hire_date", "photo",
+        "last_name", "first_name", "middle_name", "email", "phone", "birth_date", "position", "hire_date", "photo",
     ]
 
     @property
     def profile_completeness(self):
+        """Profil maydonlari + kamida bitta diplom (Hujjatlarim → Ma'lumoti)."""
         filled = sum(1 for f in self.PROFILE_FIELDS if getattr(self, f))
-        return round(filled * 100 / len(self.PROFILE_FIELDS))
+        has_edu = bool(self.pk and (self.education_records.exists() or self.education_institution))
+        return round((filled + has_edu) * 100 / (len(self.PROFILE_FIELDS) + 1))
 
 
 # --------------------------------------------------------------------------- shaxsiy hujjatlar
@@ -246,7 +275,7 @@ class EducationRecord(PersonalDocument):
 
     class Level(models.TextChoices):
         BACHELOR = "bakalavr", "Bakalavr"
-        SPECIALIST = "mutaxassis", "Oliy ma'lumot (mutaxassis)"
+        SPECIALIST = "mutaxassis", "Mutaxassis (5 yillik oliy ma'lumot)"
         MASTER = "magistr", "Magistr"
         PHD = "phd", "Falsafa doktori (PhD)"
         DSC = "dsc", "Fan doktori (DSc)"
@@ -472,3 +501,25 @@ class Relative(models.Model):
     @property
     def sort_key(self):
         return (self.ORDER.get(self.kinship, 9), self.birth_year or 0, self.pk or 0)
+
+
+class ExtraPosition(models.Model):
+    """Qo'shimcha lavozim/stavka: ichki o'rindoshlik (masalan, dotsent 1 + katta o'qituvchi 0,5).
+    Reja har bir lavozim normasi × stavka yig'indisidan hisoblanadi."""
+
+    class Kind(models.TextChoices):
+        INTERNAL = "ichki", "Ichki o'rindoshlik"
+        EXTRA = "qoshimcha", "Qo'shimcha stavka"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="extra_positions")
+    position = models.CharField("Lavozimi", max_length=20, choices=Position.choices)
+    rate = models.DecimalField("Stavka", max_digits=3, decimal_places=2, default=Decimal("0.5"))
+    kind = models.CharField("Turi", max_length=10, choices=Kind.choices, default=Kind.INTERNAL)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Qo'shimcha lavozim"
+        verbose_name_plural = "Qo'shimcha lavozimlar"
+
+    def __str__(self):
+        return f"{self.user}: {self.get_position_display()} ({self.rate})"

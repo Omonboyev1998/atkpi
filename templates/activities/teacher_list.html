@@ -8,7 +8,10 @@
     <h1 class="text-2xl font-semibold">Professor-o'qituvchilar</h1>
     <p class="text-base-content/60 mt-1">{{ year.name }} o'quv yili rejasi bo'yicha</p>
   </div>
-  {% if request.user.is_admin_role %}<a class="btn btn-primary" href="{% url 'user_create' %}"><span class="icon-[tabler--user-plus] size-5"></span>Qo'shish</a>{% endif %}
+  <div class="flex gap-2">
+    <a class="btn btn-soft btn-success" href="{% url 'staff_export' %}" title="Lavozim, stavka, staj, ta'lim (bakalavr, magistr, mutaxassis, PhD, DSc alohida bandlarda), malaka oshirish"><span class="icon-[tabler--file-spreadsheet] size-5"></span>Kafedra tarkibi (Excel)</a>
+    {% if request.user.is_admin_role %}<a class="btn btn-primary" href="{% url 'user_create' %}"><span class="icon-[tabler--user-plus] size-5"></span>Qo'shish</a>{% endif %}
+  </div>
 </div>
 <form class="card mb-5" method="get">
   <div class="card-body grid items-end gap-4 py-4 md:grid-cols-12">
@@ -28,7 +31,7 @@
     <tr class="row-hover">
       <td><a class="flex items-center gap-3" href="{% url 'teacher_detail' t.pk %}">{% include "includes/avatar.html" with person=t %}
         <span><span class="link-hover block font-medium">{{ t.full_name }}</span><span class="text-base-content/60 block text-xs">{{ t.get_role_display }}{% if t.phone %} · {{ t.phone }}{% endif %}</span></span></a></td>
-      <td class="text-sm">{{ t.get_position_display|default:"—" }}</td>
+      <td class="text-sm">{{ t.position_label|default:"—" }}</td>
       <td class="text-sm">{{ t.get_academic_degree_display|default:"" }}{% if t.academic_title %}{% if t.academic_degree %}, {% endif %}{{ t.get_academic_title_display }}{% endif %}{% if not t.academic_degree and not t.academic_title %}<span class="text-base-content/40">—</span>{% endif %}</td>
       {% for g in r.groups %}<td class="text-center">{% if g.percent is not None %}<span class="badge badge-soft badge-{{ g.percent|pct_color }} badge-sm">{{ g.percent }}%</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>{% endfor %}
       <td>{% include "includes/progress_bar.html" with pct=r.overall empty="—" %}</td>

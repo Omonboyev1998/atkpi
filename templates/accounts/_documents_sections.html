@@ -37,6 +37,7 @@
       {% if can_manage_docs %}<a class="btn btn-soft btn-primary btn-sm ms-auto" href="{% url 'doc_create' doc_owner.pk s.kind %}"><span class="icon-[tabler--plus] size-4"></span>{{ s.meta.add }}</a>{% endif %}
     </div>
     <div class="card-body px-0 pt-0">
+      {% if s.meta.hint and can_manage_docs %}<p class="text-base-content/60 mb-2 flex items-start gap-1.5 px-6 text-sm"><span class="icon-[tabler--info-circle] mt-0.5 size-4 shrink-0"></span>{{ s.meta.hint }}</p>{% endif %}
       {% if s.rows %}
       <div class="overflow-x-auto">
         <table class="table table-sm">
