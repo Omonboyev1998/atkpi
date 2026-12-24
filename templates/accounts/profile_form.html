@@ -52,11 +52,12 @@
   {% if u.hire_date %}<div><div class="text-base-content/50 text-xs">Kafedraga kirgan</div><div class="font-medium">{{ u.hire_date|date:"d.m.Y" }}</div></div>{% endif %}
   <p class="text-base-content/50 ms-auto text-xs">Xato bo'lsa, kafedra administratoriga murojaat qiling.</p>
 </div></div>
-<div class="alert alert-soft alert-info mb-6 flex items-center gap-2 text-sm">
+{% include "includes/legacy_education.html" with person=request.user %}
+{% if not request.user.legacy_education %}<div class="alert alert-soft alert-info mb-6 flex items-center gap-2 text-sm">
   <span class="icon-[tabler--school] size-5 shrink-0"></span>
   <span class="grow">Ma'lumoti (diplomlar) <b>Hujjatlarim → Ma'lumoti va ilmiy darajalari</b> bo'limida kiritiladi: bakalavr va magistr — alohida, 5 yillik oliy ma'lumot — bitta «Mutaxassis» yozuvi.</span>
   <a class="btn btn-info btn-sm" href="{% url 'my_documents' %}">Ochish</a>
-</div>
+</div>{% endif %}
 {% endwith %}
 {% if form.non_field_errors %}<div class="alert alert-soft alert-error mb-5">{{ form.non_field_errors|join:" " }}</div>{% endif %}
 <div class="grid gap-6 lg:grid-cols-2">

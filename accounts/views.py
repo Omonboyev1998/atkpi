@@ -72,7 +72,8 @@ def user_list(request):
         users = users.filter(role=role)
     return render(request, "accounts/user_list.html", {
         "users": users, "q": q, "role": role, "roles": Role.choices, "pending": pending, "status": status,
-        "rejected_count": User.objects.filter(approval=Approval.REJECTED).count()})
+        "rejected_count": User.objects.filter(approval=Approval.REJECTED).count(),
+        "max_rate": __import__("decimal").Decimal(str(settings.MAX_TOTAL_RATE))})
 
 
 def _user_form(request, obj=None):

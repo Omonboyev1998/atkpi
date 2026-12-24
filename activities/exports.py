@@ -159,7 +159,7 @@ def staff_xlsx(users):
     ws.title = "Kafedra tarkibi"
     base = ["№", "F.I.Sh.", "Tug'ilgan sana", "Lavozimi", "Jami stavka", "Ish staji (yil)", "Ilmiy darajasi",
             "Ilmiy unvoni"]
-    tail = ["Oxirgi malaka oshirish", "Til sertifikatlari", "Telefon"]
+    tail = ["Oxirgi malaka oshirish", "Til sertifikatlari", "Telefon", "Ta'lim (eski yozuv, diplomga o'tkazilmagan)"]
     sub = ["OTM / kengash", "Yili", "Mutaxassislik"]
     ws.cell(1, 1, "Kafedra professor-o'qituvchilari tarkibi").font = Font(bold=True, size=13)
     ws.cell(2, 1, f"Tuzilgan: {timezone.localdate():%d.%m.%Y}").font = Font(italic=True, color="666666")
@@ -203,13 +203,14 @@ def staff_xlsx(users):
         vals.append(f"{course.end_date:%Y}, {course.organization}" if course else None)
         vals.append("; ".join(f"{c.get_language_display()} {c.level}" for c in u.language_certificates.all()) or None)
         vals.append(u.phone or None)
+        vals.append(u.legacy_education or None)
         for ci, v in enumerate(vals, start=1):
             c = ws.cell(row_i, ci, v)
             c.border = BORDER
             c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.cell(row_i, 3).number_format = "DD.MM.YYYY"
         row_i += 1
-    widths = [5, 32, 12, 26, 8, 8, 16, 14] + [30, 7, 26] * len(levels) + [30, 26, 16]
+    widths = [5, 32, 12, 26, 8, 8, 16, 14] + [30, 7, 26] * len(levels) + [30, 26, 16, 34]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = ws.cell(r2 + 1, 3)

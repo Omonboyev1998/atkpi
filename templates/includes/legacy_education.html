@@ -1,0 +1,11 @@
+{# Eski profildagi ta'lim ma'lumotini diplom yozuviga o'tkazish taklifi. person — foydalanuvchi #}
+{% if person.legacy_education %}
+<div class="alert alert-soft alert-warning mb-6 flex flex-wrap items-center gap-3 text-sm">
+  <span class="icon-[tabler--school] size-5 shrink-0"></span>
+  <div class="min-w-0 grow">
+    <div class="font-medium">Oldin kiritilgan ma'lumot diplom sifatida saqlanmagan</div>
+    <div>{{ person.legacy_education }} — darajasini (bakalavr yoki 5 yillik mutaxassis) tanlab, diplom nusxasi bilan saqlang. Magistratura bo'lsa — uni alohida qo'shing.</div>
+  </div>
+  <a class="btn btn-warning btn-sm" href="{% url 'doc_create' person.pk 'talim' %}?eski=1"><span class="icon-[tabler--arrow-right] size-4"></span>Diplom sifatida saqlash</a>
+</div>
+{% endif %}

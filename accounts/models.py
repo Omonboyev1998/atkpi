@@ -244,6 +244,14 @@ class User(AbstractUser):
     ]
 
     @property
+    def legacy_education(self):
+        """Eski profildagi «Tamomlagan OTM» yozuvi diplomlar bo'limiga hali o'tkazilmagan bo'lsa — matn."""
+        if not self.education_institution or not self.pk or self.education_records.exists():
+            return ""
+        parts = [self.education_institution, str(self.graduation_year or ""), self.specialty]
+        return ", ".join(p for p in parts if p)
+
+    @property
     def profile_completeness(self):
         """Profil maydonlari + kamida bitta diplom (Hujjatlarim → Ma'lumoti)."""
         filled = sum(1 for f in self.PROFILE_FIELDS if getattr(self, f))

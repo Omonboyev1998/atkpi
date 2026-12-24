@@ -231,7 +231,14 @@ def doc_edit(request, uid, kind, pk=None):
     model = meta["model"]
     instance = get_object_or_404(model, pk=pk, user=owner) if pk else model(user=owner)
     old_file = instance.file.name if pk and instance.file else None
-    form = meta["form"](request.POST or None, request.FILES or None, instance=instance)
+    initial = {}
+    if kind == "talim" and not pk and request.GET.get("eski") == "1":
+        # Eski profildagi «Tamomlagan OTM» ma'lumotini diplom yozuviga o'tkazish (darajani foydalanuvchi tanlaydi)
+        initial = {"institution": owner.education_institution, "specialty": owner.specialty}
+        if owner.graduation_year:
+            from datetime import date as _date
+            initial["date"] = _date(owner.graduation_year, 6, 30)
+    form = meta["form"](request.POST or None, request.FILES or None, instance=instance, initial=initial or None)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.user = owner

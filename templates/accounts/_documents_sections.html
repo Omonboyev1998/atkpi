@@ -1,5 +1,6 @@
 {% comment %}Kontekst: doc_owner, doc_sections, show_identity, identity, can_manage_docs (accounts.documents.document_sections){% endcomment %}
 <div class="space-y-6">
+  {% if can_manage_docs %}{% include "includes/legacy_education.html" with person=doc_owner %}{% endif %}
   {% if show_identity %}
   <div class="card">
     <div class="card-header flex items-center gap-2">
