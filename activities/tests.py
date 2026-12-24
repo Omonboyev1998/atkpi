@@ -1059,8 +1059,15 @@ class MultiPositionAndDebtTests(TestCase):
         r = self.client.post(url, {**base, "x-0-rate": "0.75"})          # o'rindoshlik 0,5 dan oshmaydi
         self.assertEqual(r.status_code, 200)
         self.assertFalse(self.t.extra_positions.exists())
-        r = self.client.post(url, {**base, "position": Position.STAJOR, "x-0-rate": "0.5"})  # pastroq pog'ona yo'q
-        self.assertContains(r, "bir pog&#x27;ona past")
+        r = self.client.post(url, {**base, "position": "", "x-0-rate": "0.5"})  # asosiy lavozimsiz bo'lmaydi
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(self.t.extra_positions.exists())
+        # stajorning o'rindoshligi ham stajor
+        r = self.client.post(url, {**base, "position": Position.STAJOR, "x-0-rate": "0.5"})
+        self.assertEqual(r.status_code, 302)
+        t = User.objects.get(pk=self.t.pk)
+        self.assertEqual([p for p, _, _ in t.position_parts()], [Position.STAJOR, Position.STAJOR])
+        t.extra_positions.all().delete()
         r = self.client.post(url, {**base, "x-0-rate": "0.5"})
         self.assertEqual(r.status_code, 302)
         e = self.t.extra_positions.get()

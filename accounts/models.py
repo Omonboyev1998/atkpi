@@ -23,16 +23,17 @@ class Position(models.TextChoices):
     STAJOR = "stajor", "Stajor-o'qituvchi"
 
 
-# Lavozim pog'onalari — yuqoridan pastga. O'rindoshlik lavozimi asosiydan bir pog'ona past bo'ladi.
+# Lavozim pog'onalari — yuqoridan pastga. O'rindoshlik lavozimi asosiydan bir pog'ona past bo'ladi;
+# eng quyi pog'ona (stajor-o'qituvchi) uchun o'rindoshlik ham stajor-o'qituvchi.
 RANKS = ["professor", "dotsent", "katta", "assistent", "stajor"]
 
 
 def lower_rank(position):
-    """Asosiy lavozimdan bir pog'ona past lavozim (o'rindoshlik uchun); yo'q bo'lsa — None."""
+    """O'rindoshlik lavozimi: asosiydan bir pog'ona past, stajor uchun — stajor; lavozim yo'q bo'lsa — None."""
     if position not in RANKS:
         return None
     i = RANKS.index(position)
-    return RANKS[i + 1] if i + 1 < len(RANKS) else None
+    return RANKS[min(i + 1, len(RANKS) - 1)]
 
 
 class Degree(models.TextChoices):
@@ -204,7 +205,7 @@ class User(AbstractUser):
     def position_parts(self):
         """[(lavozim, stavka, belgi)] — asosiy shtat va ichki o'rindoshlik.
 
-        O'rindoshlik lavozimi har doim asosiydan bir pog'ona past (lower_rank) — asosiy lavozim
+        O'rindoshlik lavozimi asosiydan bir pog'ona past, stajor uchun — stajor (lower_rank); asosiy lavozim
         o'zgarsa, o'rindoshlik ham avtomatik o'zgaradi."""
         if not self.position:
             return []

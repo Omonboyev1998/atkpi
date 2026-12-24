@@ -276,8 +276,7 @@ def extra_rank_error(form, formset):
     has = any(f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("rate")
               for f in formset.forms)
     if has and not lower_rank(form.cleaned_data.get("position")):
-        return ("O'rindoshlik lavozimi asosiydan bir pog'ona past bo'ladi — asosiy lavozimni tanlang "
-                "(stajor-o'qituvchi uchun o'rindoshlik yo'q).")
+        return "O'rindoshlik lavozimi asosiy lavozimga qarab belgilanadi — avval asosiy lavozimni tanlang."
     return None
 
 

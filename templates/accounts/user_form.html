@@ -17,7 +17,7 @@
       <div class="border-base-content/10 mt-6 border-t pt-5">
         {{ extras.management_form }}
         <h2 class="font-semibold">Ichki o'rindoshlik</h2>
-        <p class="text-base-content/60 mb-3 text-sm">O'rindoshlik lavozimi asosiy lavozimdan <b>bir pog'ona past</b> bo'ladi va avtomatik belgilanadi (professor → dotsent → katta o'qituvchi → assistent → stajor). Unga <b>alohida reja</b> va alohida shaxsiy ish reja (Word) tuziladi. Stavka {{ max_extra }} gacha; jami stavka {{ max_rate }} gacha. Bitta lavozimda 1,25 stavka bo'lsa — yuqoridagi «Stavka»ni o'zgartiring.</p>
+        <p class="text-base-content/60 mb-3 text-sm">O'rindoshlik lavozimi asosiy lavozimdan <b>bir pog'ona past</b> bo'ladi va avtomatik belgilanadi (professor → dotsent → katta o'qituvchi → assistent → stajor; stajor-o'qituvchi uchun — stajor-o'qituvchi). Unga <b>alohida reja</b> va alohida shaxsiy ish reja (Word) tuziladi. Stavka {{ max_extra }} gacha; jami stavka {{ max_rate }} gacha. Bitta lavozimda 1,25 stavka bo'lsa — yuqoridagi «Stavka»ni o'zgartiring.</p>
         {% if extras.non_form_errors %}<div class="alert alert-soft alert-error mb-3">{{ extras.non_form_errors|join:" " }}</div>{% endif %}
         {% for f in extras %}
           <div class="grid items-end gap-3 md:grid-cols-[1fr_10rem_auto]">
@@ -50,11 +50,11 @@
 {% block scripts %}
 <script>
 (function () {
-  var names = {"professor": "Dotsent", "dotsent": "Katta o'qituvchi", "katta": "Assistent", "assistent": "Stajor-o'qituvchi"};
+  var names = {"professor": "Dotsent", "dotsent": "Katta o'qituvchi", "katta": "Assistent", "assistent": "Stajor-o'qituvchi", "stajor": "Stajor-o'qituvchi"};
   var sel = document.getElementById('id_position'), out = document.getElementById('extra-pos');
   if (!sel || !out) return;
   sel.addEventListener('change', function () {
-    out.textContent = names[sel.value] || (sel.value ? "o'rindoshlik yo'q (eng quyi pog'ona)" : "asosiy lavozim tanlangach aniqlanadi");
+    out.textContent = names[sel.value] || "asosiy lavozim tanlangach aniqlanadi";
   });
 })();
 </script>
